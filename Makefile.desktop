@@ -1,0 +1,160 @@
+# Makefile for the desktop frontends.
+#
+# This exists alongside desktop/CMakeLists.txt on purpose. The commands
+# below are the ones that were actually run and verified to build and
+# execute; the CMake files express the same thing but could not be
+# tested in the environment they were written in (no cmake installed).
+# If the CMake build gives you trouble, this is the fallback that is
+# known to work.
+#
+# Output goes to build/desktop (and build/win32, build/win64), matching
+# the layout build-all-archs.sh uses: everything under one build/
+# directory rather than a scatter of build-* siblings.
+#
+#   make                 console + X11 for the host
+#   make console         console only (no X11 needed)
+#   make windows         cross-compile BOTH Windows word sizes
+#                        (games only -- macshell is not built for
+#                         Windows, which already has its own shells)
+#   make win32           Windows 32-bit only (XP and later)
+#   make win64           Windows 64-bit only (XP x64 and later)
+#   make run-adventure   build and play Adventure in the terminal
+#   make clean
+
+ROOT     := .
+BUILD    := build/desktop
+CC       ?= gcc
+# gnu99, not c99: strict ISO disables glibc's feature-test macros and
+# newer glibc then fails inside <stdlib.h> with "unknown type name
+# 'int32_t'". See desktop/CMakeLists.txt for the longer note.
+CFLAGS   ?= -O2 -Wall -std=gnu99 -D_DEFAULT_SOURCE
+ARCH_STR ?= Unix
+
+# NOTE: shared/compat is deliberately NOT on the include path.
+# It holds stub headers for the Classic Mac port -- including an empty
+# sys/types.h -- and putting it here makes the system <stdlib.h>
+# resolve <sys/types.h> to that stub, so int32_t is never defined and
+# the compile dies inside a system header. The compat stubs are only
+# ever needed under -DMAC_PORT, which desktop builds do not define.
+INCLUDES := -I$(ROOT)/platform/common \
+            -I$(ROOT)/shared/libcommon \
+            -I$(ROOT)/shared/libadventurecore \
+            -I$(ROOT)/shared/libwumpcore \
+            -I$(ROOT)/shared/libspirhuntcore \
+            -I$(ROOT)/shared/libmacshell
+
+COMMON   := $(ROOT)/shared/libcommon/shcolor.c \
+            $(ROOT)/shared/libcommon/debuglog.c \
+            $(ROOT)/shared/libcommon/config.c \
+            $(ROOT)/shared/libcommon/textfile.c \
+            $(ROOT)/platform/common/tg_adapter.c
+
+ADVENTURE := $(ROOT)/shared/libadventurecore/adventure_core.c \
+             $(ROOT)/shared/libadventurecore/advent_data.c \
+             $(ROOT)/shared/libadventurecore/advent_campaign.c \
+             $(ROOT)/shared/libadventurecore/advent_campaign2.c \
+             $(ROOT)/shared/libadventurecore/advent_loader.c \
+             $(ROOT)/shared/libadventurecore/adventure_test.c
+WUMP      := $(ROOT)/shared/libwumpcore/wump_core.c
+SPIRHUNT  := $(ROOT)/shared/libspirhuntcore/spirhunt_core.c
+SHELL_SRC := $(ROOT)/shared/libmacshell/shell.c \
+             $(ROOT)/shared/libmacshell/commands.c \
+             $(ROOT)/shared/libmacshell/procfs.c \
+             $(ROOT)/shared/libmacshell/fastfetch.c \
+             $(ROOT)/shared/libmacshell/vars.c \
+             $(ROOT)/shared/libmacshell/script.c \
+             $(ROOT)/shared/libmacshell/textutils.c \
+             $(ROOT)/shared/libmacshell/macbin.c \
+             $(ROOT)/shared/libmacshell/macarc.c \
+             $(ROOT)/shared/libmacshell/shregex.c \
+             $(ROOT)/shared/libmacshell/man.c \
+             $(ROOT)/shared/libmacshell/shpool.c \
+             $(ROOT)/shared/libmacshell/mactrap.c \
+             $(ROOT)/shared/libmacshell/machinedb.c \
+             $(ROOT)/shared/libmacshell/shellfs_posix.c \
+             $(ROOT)/shared/libmacshell/shlaunch_posix.c \
+             $(ROOT)/shared/libmacshell/shrc.c \
+             $(ROOT)/shared/libmacshell/shalias.c \
+             $(ROOT)/shared/libmacshell/shproc_posix.c \
+             $(ROOT)/shared/libmacshell/shmods_posix.c
+
+CONSOLE := $(ROOT)/platform/console/console_main.c
+X11SRC  := $(ROOT)/platform/x11/x11_main.c
+WIN32SRC:= $(ROOT)/platform/win32/win32_main.c
+
+DEFS = -DMAC_ARCH_STR='"$(ARCH_STR)"'
+
+.PHONY: all console x11 windows win32 win64 clean dirs campaigns
+
+all: console x11 campaigns
+
+dirs:
+	@mkdir -p $(BUILD)
+
+campaigns: dirs
+	@cp -f campaigns/*.dat $(BUILD)/ 2>/dev/null || true
+
+console: dirs
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_ADVENTURE $(INCLUDES) $(CONSOLE) $(ADVENTURE) $(COMMON) -lm -o $(BUILD)/adventure
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_WUMP      $(INCLUDES) $(CONSOLE) $(WUMP)      $(COMMON) -lm -o $(BUILD)/wump
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_SPIRHUNT  $(INCLUDES) $(CONSOLE) $(SPIRHUNT)  $(COMMON) -lm -o $(BUILD)/spirhunt
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_SHELL     $(INCLUDES) $(CONSOLE) $(SHELL_SRC) $(COMMON) -lm -o $(BUILD)/macshell
+	@echo "console frontends -> $(BUILD)/"
+
+x11: dirs
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_ADVENTURE $(INCLUDES) $(X11SRC) $(ADVENTURE) $(COMMON) -lX11 -lm -o $(BUILD)/adventure-x11
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_WUMP      $(INCLUDES) $(X11SRC) $(WUMP)      $(COMMON) -lX11 -lm -o $(BUILD)/wump-x11
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_SPIRHUNT  $(INCLUDES) $(X11SRC) $(SPIRHUNT)  $(COMMON) -lX11 -lm -o $(BUILD)/spirhunt-x11
+	$(CC) $(CFLAGS) $(DEFS) -DTG_GAME_SHELL     $(INCLUDES) $(X11SRC) $(SHELL_SRC) $(COMMON) -lX11 -lm -o $(BUILD)/macshell-x11
+	@echo "X11 frontends -> $(BUILD)/  (also run on Wayland via XWayland)"
+
+# ---------------------------------------------------------------- Windows
+#
+# Both word sizes are built, each targeting the oldest Windows that can
+# run it:
+#     win32  subsystem 5.1  Windows XP and later
+#     win64  subsystem 5.2  Windows XP Professional x64 and later
+#            (XP x64 is built on the Server 2003 kernel, so it reports
+#             5.2 -- pinning 5.1 there would produce a binary it rejects)
+#
+# The subsystem pin matters: without it mingw-w64 stamps a newer
+# version into the PE header and XP refuses the binary outright with
+# "not a valid Win32 application", however old the APIs it calls are.
+WIN32CC  ?= i686-w64-mingw32-gcc
+WIN64CC  ?= x86_64-w64-mingw32-gcc
+WINBASE  := -O2 -Wall -std=gnu99 -static -static-libgcc
+WIN32DEF := -D_WIN32_WINNT=0x0501 -DWINVER=0x0501 \
+            -Wl,--major-subsystem-version,5 -Wl,--minor-subsystem-version,1
+WIN64DEF := -D_WIN32_WINNT=0x0502 -DWINVER=0x0502 \
+            -Wl,--major-subsystem-version,5 -Wl,--minor-subsystem-version,2
+
+# $(1)=compiler $(2)=arch flags $(3)=suffix $(4)=outdir
+define WIN_RULES
+	@mkdir -p $(4)
+	$(1) $(WINBASE) $(2) -mwindows -DMAC_ARCH_STR='"Win$(3)"' -DTG_GAME_ADVENTURE $(INCLUDES) $(WIN32SRC) $(ADVENTURE) $(COMMON) -lgdi32 -luser32 -o $(4)/adventure.exe
+	$(1) $(WINBASE) $(2) -mwindows -DMAC_ARCH_STR='"Win$(3)"' -DTG_GAME_WUMP      $(INCLUDES) $(WIN32SRC) $(WUMP)      $(COMMON) -lgdi32 -luser32 -o $(4)/wump.exe
+	$(1) $(WINBASE) $(2) -mwindows -DMAC_ARCH_STR='"Win$(3)"' -DTG_GAME_SPIRHUNT  $(INCLUDES) $(WIN32SRC) $(SPIRHUNT)  $(COMMON) -lgdi32 -luser32 -o $(4)/spirhunt.exe
+	$(1) $(WINBASE) $(2) -DMAC_ARCH_STR='"Win$(3)"' -DTG_GAME_ADVENTURE $(INCLUDES) $(CONSOLE) $(ADVENTURE) $(COMMON) -o $(4)/adventure-console.exe
+	$(1) $(WINBASE) $(2) -DMAC_ARCH_STR='"Win$(3)"' -DTG_GAME_WUMP      $(INCLUDES) $(CONSOLE) $(WUMP)      $(COMMON) -o $(4)/wump-console.exe
+	$(1) $(WINBASE) $(2) -DMAC_ARCH_STR='"Win$(3)"' -DTG_GAME_SPIRHUNT  $(INCLUDES) $(CONSOLE) $(SPIRHUNT)  $(COMMON) -o $(4)/spirhunt-console.exe
+	@cp -f campaigns/*.dat $(4)/ 2>/dev/null || true
+endef
+
+windows: win32 win64
+
+win32:
+	$(call WIN_RULES,$(WIN32CC),$(WIN32DEF),32,build/win32)
+	@echo "Windows 32-bit (XP+) -> build/win32/"
+
+win64:
+	$(call WIN_RULES,$(WIN64CC),$(WIN64DEF),64,build/win64)
+	@echo "Windows 64-bit (XP x64+) -> build/win64/"
+
+run-adventure: console campaigns
+	cd $(BUILD) && ./adventure
+
+# Removes the whole build tree, not just this Makefile's corner of it --
+# build/ holds every target's output (68k, ppc, unix, win32, win64,
+# desktop and logs), so one directory is the entire clean step.
+clean:
+	rm -rf build

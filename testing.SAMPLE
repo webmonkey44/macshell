@@ -1,0 +1,4 @@
+Rename or copy this file to exactly "testing" (no extension) and place
+it in the same folder as AdventureNative-68k / Adventure-68k to make the
+hidden Test menu appear. Contents are ignored -- only the filename matters.
+Remove the file to hide the menu again.

@@ -1,0 +1,40 @@
+# All build output lives under one directory, so this is the whole
+# ignore list for generated artefacts.
+build/
+
+# Editor and OS noise
+*.o
+*.obj
+*~
+.DS_Store
+
+# Runtime files the games write beside themselves
+*.log
+*.sav
+*.ini
+
+# The marker file that reveals the hidden Test menu -- it is meant to be
+# created locally, not committed. testing.SAMPLE is the tracked copy.
+/testing
+
+# Not for the public repository.
+# Adventure data and sources without permission to redistribute: they
+# stay local; README.md says where to get them.
+/campaigns/mcdonald551.dat
+/campaigns/long751.dat
+/tools/reference/advent-family/MCDO0551/
+/tools/reference/advent-family/LONG0751/
+/tools/reference/advent-family/ANON0501/
+/tools/reference/advent-family/CROW0005/
+/tools/reference/advent-family/WOOD0350/
+/tools/reference/advent-family/adventure-family-tree/
+# Local notes and editor state.
+/.claude/
+/.vscode/
+/howToLogExtract.txt
+/description of common library.txt
+/cmake/retro68-kit.json
+/adventure/files.zip
+*.swp
+*.backup
+*.orig

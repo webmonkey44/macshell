@@ -1,0 +1,1087 @@
+{
+  "manifest_version": "BSD_GAMES_MAC_PORT_CONTINUATION_V1",
+  "human_readable_companion": "CONTINUE_HERE.md",
+  "status": "COMPLETE + DESKTOP FRONTENDS (console/X11 verified, Win32 written)",
+  "build_verified_with": "host_mac_toolbox_stub_only",
+  "build_verified_with_real_toolchain": false,
+  "hardware_verified": false,
+  "change_summary": "Adventure's hand-written 63-room reconstruction has been REPLACED by the real 350-point world generated from tools/reference/glorkz: 140 rooms, 15 treasures, the real travel table, real 5-char-truncated vocabulary, real objects/messages/scoring. Movement, parsing, object handling and scoring are now table-driven.",
+  "problem": {
+    "symptom": "Native apps stop displaying new text once the transcript box fills; scrollbar jiggles; scrolling up then down loses more text; input still processed.",
+    "root_cause": "Classic TextEdit TERec is only reliable to ~32K chars (16-bit internal line-start/selection bookkeeping) and its TEScroll pixel-offset state drifts out of sync with the Control Manager scrollbar.",
+    "previous_failed_fix": "Trimming old text out of the TE record (TESetSelect+TEDelete). Removed in this change; it did not address the scroll-state drift."
+  },
+  "new_library": {
+    "name": "nativeui",
+    "path": "shared/libnativeui",
+    "linkage": "STATIC",
+    "files": [
+      "shared/libnativeui/transcript_view.h",
+      "shared/libnativeui/transcript_view.c",
+      "shared/libnativeui/CMakeLists.txt"
+    ],
+    "linked_by": [
+      "adventureNative",
+      "wumpNative",
+      "spirhuntNative"
+    ],
+    "public_api": [
+      "TV_Init",
+      "TV_Resize",
+      "TV_AppendText",
+      "TV_HandleScrollbarClick",
+      "TV_Redraw",
+      "TV_Clear"
+    ],
+    "tunables": {
+      "TV_MAX_LINES": 400,
+      "TV_MAX_LINE_LEN": 128,
+      "TV_TRIM_BATCH": 80,
+      "static_footprint_bytes": 51200,
+      "note": "Raising these requires raising 'SIZE' in each native .r file."
+    }
+  },
+  "changed_files": [
+    {
+      "path": "shared/libnativeui/transcript_view.h",
+      "change": "new"
+    },
+    {
+      "path": "shared/libnativeui/transcript_view.c",
+      "change": "new"
+    },
+    {
+      "path": "shared/libnativeui/CMakeLists.txt",
+      "change": "new"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "change": "add_subdirectory(shared/libnativeui)"
+    },
+    {
+      "path": "adventureNative/CMakeLists.txt",
+      "change": "link nativeui"
+    },
+    {
+      "path": "wumpNative/CMakeLists.txt",
+      "change": "link nativeui"
+    },
+    {
+      "path": "spirhuntNative/CMakeLists.txt",
+      "change": "link nativeui"
+    },
+    {
+      "path": "adventureNative/adventureNative.c",
+      "change": "transcript TextEdit -> TV_* widget"
+    },
+    {
+      "path": "wumpNative/wumpNative.c",
+      "change": "transcript TextEdit -> TV_* widget"
+    },
+    {
+      "path": "spirhuntNative/spirhuntNative.c",
+      "change": "transcript TextEdit -> TV_* widget"
+    }
+  ],
+  "next_steps": [
+    {
+      "id": 1,
+      "action": "build",
+      "command": "./build-all-archs.sh",
+      "blocking": true,
+      "note": "Not yet compiled with the real Retro68 toolchain; check for errors here first."
+    },
+    {
+      "id": 2,
+      "action": "regression_test",
+      "target": "any native app",
+      "procedure": "Play long enough to produce several hundred lines of output.",
+      "pass_criteria": [
+        "new text keeps appearing indefinitely",
+        "scrollbar stays proportional, no jiggle",
+        "scrolling up then down loses no text",
+        "oldest lines discarded after ~2000 lines (intended)"
+      ]
+    },
+    {
+      "id": 3,
+      "action": "resize_test",
+      "procedure": "Switch View menu size profiles mid-session.",
+      "pass_criteria": [
+        "window resizes",
+        "transcript readable and scrollable"
+      ]
+    }
+  ],
+  "known_limitations": [
+    {
+      "id": "no_reflow_on_resize",
+      "severity": "minor",
+      "detail": "TV_Resize does not re-wrap existing lines to a new width."
+    },
+    {
+      "id": "no_text_selection",
+      "severity": "minor",
+      "detail": "Transcript text can no longer be click-selected/copied."
+    },
+    {
+      "id": "no_live_scroll_tracking",
+      "severity": "cosmetic",
+      "detail": "Scrollbar arrows step once per click, no auto-repeat."
+    }
+  ],
+  "verification_performed": [
+    {
+      "check": "15/15 project .c files compile, 0 errors, against Mac Toolbox stub",
+      "result": "pass"
+    },
+    {
+      "check": "stub omits Control Manager part codes to exercise #ifndef fallbacks",
+      "result": "pass"
+    },
+    {
+      "check": "zero gTranscriptTE references remain in all 3 frontends",
+      "result": "pass"
+    },
+    {
+      "check": "TV_* symbol counts identical across all 3 frontends",
+      "result": "pass"
+    },
+    {
+      "check": "host test: word-wrap keeps all lines within view width",
+      "result": "pass"
+    },
+    {
+      "check": "host test: embedded newlines split correctly",
+      "result": "pass"
+    },
+    {
+      "check": "host test: 20000 appends, no stall, no overflow, 45 trims, newest line always visible",
+      "result": "pass",
+      "note": "direct regression test for the reported bug"
+    },
+    {
+      "check": "host test: CR-separated input splits correctly, no 'RoadYou' merge",
+      "result": "pass",
+      "note": "direct regression test for the bug visible in the user's screenshot"
+    },
+    {
+      "check": "host test: LF-separated input still splits correctly",
+      "result": "pass"
+    },
+    {
+      "check": "host test: static buffer now 50KB (<64K)",
+      "result": "pass"
+    },
+    {
+      "check": "host test: 20000 appends at the smaller size, 245 trims, never stalled",
+      "result": "pass"
+    },
+    {
+      "check": "15/15 project .c files still compile with 0 errors after all follow-up fixes",
+      "result": "pass"
+    },
+    {
+      "check": "compliance suite executed against the real engine on host",
+      "result": "pass",
+      "note": "56 checks, 0 failures"
+    },
+    {
+      "check": "canonical magic-word claims verified against the real travel table",
+      "result": "pass",
+      "note": "XYZZY 3<->11, PLUGH 3<->33, PLOVER 33<->100 all confirmed"
+    }
+  ],
+  "not_verified": [
+    "compilation with real Retro68 / Universal Interfaces toolchain",
+    "actual flicker reduction on screen (needs hardware/emulator)",
+    "actual memory partition sufficiency on real hardware",
+    "on-screen rendering and scrollbar feel"
+  ],
+  "followup_fixes": [
+    {
+      "id": "memory_footprint",
+      "was": "gLines[2000][256] = 500KB static, forced users to raise the app memory partition to 1-2MB just to launch",
+      "now": "gLines[400][128] = 50KB; SIZE resource set to 640K preferred / 384K minimum in all three native .r files"
+    },
+    {
+      "id": "flicker",
+      "was": "TV_AppendText called TV_Redraw, erasing and repainting the whole transcript on every append",
+      "now": "incremental drawing: unchanged view paints only new rows; scrolled view uses ScrollRect then repaints only newly-exposed rows; full repaint only when jumping more than one screenful"
+    },
+    {
+      "id": "crlf_line_merging",
+      "was": "frontends converted '\\n' to '\\r' (TextEdit legacy) but TV_AppendText split only on '\\n', silently merging lines (visible as 'End of RoadYou are standing...')",
+      "now": "TV_AppendText splits on both '\\n' and '\\r'; the now-redundant ConvertNewlinesInPlace was removed from all three frontends"
+    },
+    {
+      "id": "input_frame_overdraw",
+      "was": "TENew got the same rect as FrameRect, so typed text and the caret painted over the outline",
+      "now": "new gInputTextRect = gInputRect inset by (4,3); TE draws inside the frame, never on it"
+    }
+  ],
+  "test_suite": {
+    "location": "shared/libadventurecore/adventure_test.{h,c}",
+    "activation": "a file named exactly 'testing' (no extension) beside the app; contents ignored",
+    "menu": "MENU resource 131 'Test', deliberately NOT in the MBAR -- inserted at runtime via GetMenu+InsertMenu only when the marker file exists",
+    "items": [
+      "Run All Tests",
+      "(separator)",
+      "Canonical Only",
+      "Regression Only",
+      "Report Deviations"
+    ],
+    "available_in": [
+      "adventure (console)",
+      "adventureNative"
+    ],
+    "output": "via adv_puts/adv_printf, so it lands in the console window or the native transcript automatically",
+    "result_when_run_on_host": "287 checks, 0 failures",
+    "categories": {
+      "CANONICAL": "rules that genuinely hold in the original game; a failure here is a real fidelity bug",
+      "REGRESSION": "invariants of THIS port; a failure means a recent change broke something",
+      "DEVIATION": "documented differences from the original -- reported, never failed"
+    },
+    "IMPORTANT_LIMITATION": "CANONICAL checks now compare the LOADED world tables against the original data (travel table, vocabulary, object start locations, room light bits) -- structural, not from memory. Action logic is still this project's own code; glorkz contains no logic.",
+    "side_effect": "tests overwrite world state; every entry point calls reset_world() when finished",
+    "per_campaign_validation": {
+      "api": [
+        "adv_validate_campaign(int)",
+        "adv_run_all_campaign_tests()"
+      ],
+      "menu": "Test > Validate All Campaigns / Validate This Campaign (items 7 and 8)",
+      "why_structural": "The canonical tests assert Woods 350 facts -- room 3 is the well house, XYZZY links 3 and 11, 15 treasures. Those are meaningless in the 430/551/751 worlds, which have their own maps and we do not hold independent ground truth for. Other campaigns are therefore validated STRUCTURALLY: the tables loaded coherently, every travel entry points somewhere real, no text was spliced or truncated, objects start in real rooms, the engine can start and move, scoring is in range, and save/restore round-trips.",
+      "checks_per_campaign": 19,
+      "bugs_found_by_it": [
+        "Long 751 has three objects (16 official document, 65 gleaming sword, 81 clear water) with NEGATIVE starting locations whose magnitudes are valid rooms. Read as 'present at room |loc|, immovable' per the format's fixd convention -- an INFERENCE, since we have the data but not Long 751's source.",
+        "The validator's own first version flagged Woods 350's death rooms (20 and 21, 'bottom of the pit with a broken neck') as corrupt because their forced-move entries use destination 0 as a sentinel. That was the CHECK being wrong, not the data."
+      ]
+    }
+  },
+  "ground_truth": {
+    "reference_file": "tools/reference/glorkz",
+    "provenance": "data file from Jim Gillogly's BSD C port of the 1977 Crowther & Woods 350-point Adventure (bsd-games adventure/glorkz) -- same lineage this project ports",
+    "NOT_to_use": "ESR's Open Adventure (adventure.yaml) is the later 430-point Adventure 2.5; using it as ground truth would introduce false failures",
+    "generator": "tools/gen_compliance.py",
+    "generated_outputs": [
+      "shared/libadventurecore/advent_truth.h",
+      "COMPLIANCE_REPORT.md"
+    ],
+    "regenerate_command": "python3 tools/gen_compliance.py",
+    "verified_facts": {
+      "rooms": 140,
+      "treasures": 15,
+      "vocab_truncation_chars": 5,
+      "XYZZY": "room 3 <-> 11 (building <-> debris)",
+      "PLUGH": "room 3 <-> 33 (building <-> Y2)",
+      "PLOVER": "room 33 <-> 100 (Y2 <-> Plover Room); vocab stores it as 'plove'"
+    },
+    "port_gaps_measured": {
+      "rooms": "63 of 140",
+      "treasures": "13 of 15",
+      "missing_treasures": [
+        "chest",
+        "eggs"
+      ]
+    }
+  },
+  "world": {
+    "generator": "tools/gen_world.py",
+    "generated": [
+      "shared/libadventurecore/advent_data.h",
+      "shared/libadventurecore/advent_data.c"
+    ],
+    "regenerate": "python3 tools/gen_world.py && python3 tools/gen_compliance.py",
+    "contents": {
+      "rooms": 140,
+      "objects": 53,
+      "travel_entries": 741,
+      "vocabulary": 299,
+      "messages": 199,
+      "score_classes": 9
+    },
+    "data_size_bytes": 61688,
+    "SIZE_resource_raised_to": "768K preferred / 512K minimum in adventure.r and adventureNative.r",
+    "retired_files": [
+      "rooms.c",
+      "objects.c",
+      "verbs.c (the reconstruction)"
+    ],
+    "bugs_found_by_running_it": [
+      "hardcoded action-word ids were wrong (open=2004 not 2003, kill=2012 not 2010); now GENERATED from the vocabulary so they cannot drift",
+      "multi-line object property text was split into separate states (dragon got 4 states instead of 3); continuation lines repeat the same key and are now joined",
+      "travel condition >300 was decoded as 'property must match' when it means 'blocked WHILE property matches' -- this made the grate work inside-out",
+      "several message numbers were guessed wrong (54 is 'OK' not the vase shattering, 140 is 'can't get there' not resurrection); all now looked up in the real table"
+    ]
+  },
+  "reference_source": {
+    "location": "tools/reference/adv350jg/",
+    "what": "the complete original Gillogly BSD C source (main.c, subr.c, done.c, init.c, io.c, vocab.c, hdr.h ...) plus glorkz",
+    "why": "glorkz is data only; this is the game LOGIC, and is the ground truth for the remaining special-case behaviour",
+    "already_transcribed_from_it": [
+      "done.c score(): full treasure point schedule (12/14/16), find-vs-bank split, life bonus, cave-entry bonus -- max verified to sum to exactly 350",
+      "init.c: treasures start at prop -1 ('not yet found')",
+      "main.c room-listing loop: spotting a treasure in a lit room flips prop -1 -> 0 (1 for rug/chain)",
+      "done.c die(): death messages 23/81/83/85, item scattering, lamp left at End of Road",
+      "subr.c trtake(): 7-item carry limit (msg 92), fixed[] checks, liquids-via-bottle, bird/rod/cage rules, bird+cage paired carry",
+      "subr.c trdrop()/dropper(): bird routs snake, coins buy batteries from the vending machine, dragon eats bird, bear scares troll off the bridge, vase/pillow, cage releases bird",
+      "subr.c tropen(): clam/oyster + trident yields the pearl; chain requires a tamed bear; grate message computed as 34 + oldprop + 2*newprop",
+      "subr.c trkill(): per-creature messages; the dragon's yes/no and the room merge that follows",
+      "subr.c trtoss(): treasure buys off the troll, axe throwing at dragon/troll/bear",
+      "subr.c trfeed(): bird/snake/dragon/troll/bear; feeding the bear frees the axe",
+      "main.c case 20: inventory lists the bear separately (msg 141), empty inventory is msg 98",
+      "subr.c fdwarf(): the five dwarves and the pirate -- dflag progression, travel-table wandering with the original's exclusions, dseen/odloc tracking, knife-throwing odds (95*(dflag-2)/1000), the pirate stealing treasures to room 114",
+      "subr.c specials()/trbridge(): the Plover narrow passage (carry nothing but the emerald), the emerald hand-off, and the troll bridge including the bear collapsing it",
+      "subr.c closing()/caveclose(): the cave-closing clocks and the relocation to the repository",
+      "subr.c trfill() + main.c pour/drink: the bottle, water and oil, watering the beanstalk ((prop+2)%6) and oiling the rusty door",
+      "subr.c checkhints(): all 6 auto-offered hints with the original's turn thresholds, costs and message pairs, driven by the room cond bits; hint costs deducted in score()",
+      "main.c 9230 + done.c: the blast/endgame bonuses (10 for closing, 25/30/45 for the three blast outcomes)",
+      "subr.c march(): the four motions handled before the travel table -- NULL(21), BACK(8), LOOK(57), CAVE(67). LOOK had been falling through to the travel table, which has no entry for it, so it answered 'there is no way to go that direction'."
+    ],
+    "still_to_transcribe": [
+      "wizard.c: the maintenance/magic-word mode -- deliberately out of scope",
+      "the two non-auto hints (2 and 3: the oyster and the wizard) which the original only offers in specific closed-cave situations"
+    ]
+  },
+  "save_restore": {
+    "format": "plain text via libcommon's textfile API, NOT the original's raw binary dump",
+    "why": "this port targets both 68k and PowerPC, where int width and byte order differ; a binary dump written by one build would be unreadable by the other",
+    "api": [
+      "adv_save_game(path)",
+      "adv_restore_game(path)"
+    ],
+    "files": [
+      "adventure.sav (console build)",
+      "adventureNative.sav (native build)"
+    ],
+    "menu": "Game > Save Game / Restore Game in both Adventure frontends",
+    "note": "unknown keys are skipped on load, so an older save still restores"
+  },
+  "campaigns": {
+    "count": 5,
+    "list": [
+      {
+        "id": 0,
+        "name": "Woods 350-point",
+        "source": "compiled in (~62K)",
+        "dialect": "classic"
+      },
+      {
+        "id": 1,
+        "name": "Woods 350 (NetBSD revision)",
+        "source": "delta on campaign 1 (1238 B)",
+        "dialect": "classic"
+      },
+      {
+        "id": 2,
+        "name": "Woods 430-point",
+        "source": "campaigns/woods430.dat (184 rooms)",
+        "dialect": "classic"
+      },
+      {
+        "id": 3,
+        "name": "McDonald 551-point",
+        "source": "campaigns/mcdonald551.dat (248 rooms)",
+        "dialect": "symbolic"
+      },
+      {
+        "id": 4,
+        "name": "Long 751-point",
+        "source": "campaigns/long751.dat (304 rooms)",
+        "dialect": "symbolic"
+      }
+    ],
+    "dialects": {
+      "classic": "section 3 = numeric travel table, section 4 = vocabulary, 3-digit property keys",
+      "symbolic": "section 3 = vocabulary, section 4 = travel table with motions written as WORDS, 4-digit property keys, section 7 carries a weight field where 0 means fixed in place",
+      "detection": "the second token of section 3's first data line -- a number means classic, a word means symbolic"
+    },
+    "memory": "SIZE raised to 1280K preferred / 768K minimum, sized for Long 751 (~220K loaded) rather than the built-in world",
+    "not_shipped": {
+      "Crowther original": "only sections 1-6: no object placements, light bits, scoring or hints -- would load an empty world",
+      "Anonymous 501": "parses structurally but its vocabulary section is empty"
+    }
+  },
+  "desktop_frontends": {
+    "games": [
+      "adventure",
+      "wump",
+      "spirhunt"
+    ],
+    "note": "tetris NOT included -- its logic is still entangled with the Mac Toolbox and needs the same core/frontend split the other three already have",
+    "shared_abstraction": "platform/common/textgame.h + tg_adapter.c -- one frontend per platform serves all three games, compiled once per game via -DTG_GAME_*",
+    "frontends": {
+      "console": "platform/console/console_main.c -- one source builds for both Windows and Unix",
+      "x11": "platform/x11/x11_main.c -- plain Xlib, no toolkit; scrolling transcript, scrollbar, input line",
+      "win32": "platform/win32/win32_main.c -- plain Win32 API, no MFC/.NET"
+    },
+    "windows_targets": {
+      "32bit": {
+        "toolchain": "cmake/mingw-w64-i686.cmake",
+        "subsystem": "5.1",
+        "_WIN32_WINNT": "0x0501",
+        "oldest": "Windows XP"
+      },
+      "64bit": {
+        "toolchain": "cmake/mingw-w64-x86_64.cmake",
+        "subsystem": "5.2",
+        "_WIN32_WINNT": "0x0502",
+        "oldest": "Windows XP Professional x64"
+      },
+      "why_subsystem_pin": "mingw-w64 stamps a newer subsystem version into the PE header by default and XP then refuses the binary with 'not a valid Win32 application', however old the APIs are. 64-bit uses 5.2 not 5.1 because XP x64 is built on the Server 2003 kernel and reports 5.2.",
+      "static_runtime": "yes -- the .exe needs no DLLs beside it"
+    },
+    "build": {
+      "unified": "./build-all-platforms.sh  (mac68k, macppc, unix, windows 32+64; skips missing toolchains with a reason)",
+      "cmake": "desktop/CMakeLists.txt (separate from the Mac CMakeLists.txt)",
+      "fallback": "Makefile.desktop -- uses the exact commands that were verified"
+    },
+    "wayland": "NOT implemented. The X11 frontends run on Wayland via XWayland, which every mainstream compositor ships. A native Wayland client needs wl_compositor + xdg-shell (wayland-scanner-generated bindings), shm buffers, and its own glyph rasterisation, since Wayland has no server-side text drawing. The environment had neither the headers nor network access, so writing it would have meant shipping it unverified.",
+    "verification": {
+      "console": "BUILT AND PLAYED -- all three games, through save/restore",
+      "x11": "BUILT, LINKED AGAINST REAL libX11, RUN under Xvfb; opened a real window and rendered the transcript (screenshot verified)",
+      "win32": "NOT COMPILE-VERIFIED -- no mingw-w64, no network. Syntax-checked in BOTH 32- and 64-bit pointer models against a stub windows.h, which caught two int-to-handle casts that would have broken the 64-bit build. Still not a real SDK build.",
+      "cmake_files": "NOT VERIFIED -- no cmake in the environment; Makefile.desktop is the verified path",
+      "mac_regression": "Mac target still compiles clean after the changes"
+    },
+    "menus": {
+      "win32": "native HMENU bar: Game (New/Save/Restore/Exit), Campaign (per-world, ticked, greyed when the data file is missing), Test (only when a 'testing' file is present)",
+      "x11": "no menu bar in raw Xlib; same actions on function keys, F1 lists them (F2 new, F3 save, F4 restore, F5 campaigns, Ctrl+1..9 switch, F9 tests, Esc quit)",
+      "console": "typed commands listed by 'menu': save, restore, campaigns, campaign <n>, test",
+      "how": "platform/common/textgame.h gained campaign and test hooks; Wump/SpiRHunt report count==1 and testing==0 so those menus are omitted -- no game-specific code in any frontend"
+    }
+  },
+  "fixes_this_round": [
+    {
+      "id": "x11_input_box_not_cleared",
+      "severity": "user-visible",
+      "reported": "the Unix build does not clear the text entry box after a command is entered",
+      "cause": "draw() rendered the input line with sprintf(shown, \"> %s\", gInput), treating gInput as a C string. It is actually a LENGTH-COUNTED buffer: clearing sets gInputLen to 0 but leaves the old characters in place, and the buffer was only NUL-terminated inside submit_line(). So after a command the old text was still present and still terminated at its old length, and %s happily drew it again. Backspace had the same flaw -- it decremented the length without touching the buffer, so the deleted character stayed on screen.",
+      "fix": "draw() now builds the string from gInputLen and passes that length to XDrawString, so the rendered text cannot outlive the logical contents. The buffer is also NUL-terminated at every point the length changes, so any other reader sees a consistent string.",
+      "verified": "reproduced the exact mechanism in isolation -- old code rendered '> take lamp' after clearing, new code renders '> ' -- and confirmed on a live X server that the box shows a clean prompt.",
+      "not_affected": "Win32 uses a real EDIT control cleared with SetWindowTextA; the console uses fgets. Neither keeps a length-counted buffer, so neither had the bug."
+    }
+  ],
+  "licensing": {
+    "upstream": "Crowther & Woods Adventure (freely redistributable by the authors); Gillogly BSD port = 4-clause BSD; NetBSD revision = 3-clause BSD; advent-family variants carry their own individual notices",
+    "this_port": "frontends, shared libraries, generators and test suite are original work derived from the BSD-licensed sources; upstream notices must be kept",
+    "generated_tables": "shared/libadventurecore/advent_data.c is GENERATED from the BSD-licensed glorkz and carries its licence",
+    "documented_in": "tools/reference/README.md"
+  },
+  "build": {
+    "script": "build-all-archs.sh -- ONE script for all targets (68k, ppc, unix, win32, win64)",
+    "note": "build-all-platforms.sh has been REMOVED; its targets were merged into build-all-archs.sh",
+    "error_reporting": "failures print the last 25 lines of real output on the spot and keep full logs in build-logs/",
+    "selective": "./build-all-archs.sh 68k ppc  -- build only the named targets",
+    "retro68_paths": "tries build-root and toolchain-dir layouts, and knows the PPC toolchain file is retroppc.toolchain.cmake, not retro68.toolchain.cmake",
+    "layout": {
+      "root": "build/",
+      "targets": [
+        "build/68k",
+        "build/ppc",
+        "build/unix",
+        "build/win32",
+        "build/win64",
+        "build/desktop (Makefile.desktop)"
+      ],
+      "logs": "build/logs/<target>.log",
+      "clean": "rm -rf build   -- one directory is the entire clean step",
+      "gitignore": "a .gitignore was added; 'build/' covers every generated artefact",
+      "was": "build-68k, build-ppc, build-unix, build-win32, build-win64, build-logs, build-desktop scattered across the project root"
+    }
+  },
+  "mac_disk_images": {
+    "floppy": "<App>-68k.dsk -- the standard 1.44MB Retro68 image. Campaigns are copied onto it smallest-first, and whatever does not fit is reported rather than failing the build.",
+    "full": "<App>-68k-full.dsk -- NEW. A second image sized to hold the application plus EVERY campaign. Created with hformat, app copied with hcopy -m (MacBinary, which preserves the resource fork -- raw copy would leave the app unable to launch).",
+    "size": "computed as content + 50% + 512K, floor 2MB. For Adventure that is about 2.9MB against ~1.67MB of content.",
+    "mounting": "the full image EXCEEDS 1.44MB and must be mounted as a HARD DISK, not a floppy. Mini vMac handles oversized images automatically; Basilisk II/SheepShaver need it added as a hard disk volume.",
+    "verified": "the sizing arithmetic and the dd image creation were checked here; the hformat/hmount/hcopy sequence was NOT -- no hfsutils in this environment"
+  },
+  "known_broken": [],
+  "campaign_audit": {
+    "tool": "tools/audit_campaigns.py -- independent Python parse of every .dat, cross-checking what the C loader produces",
+    "run": "python3 tools/audit_campaigns.py",
+    "remaining_findings": "only within-class vocabulary ambiguities, which are INHERENT to the original design and not defects: rod/wand name objects 1005 AND 1006 (rod and rod2), plant 1024/1025 and troll 1033/1034 are the real/phony pairs the engine already handles specially. The engine picks the first, exactly as the original does."
+  },
+  "features": {
+    "question_mark_command": {
+      "what": "typing '?' lists every action verb the ACTIVE campaign understands, in alphabetical columns",
+      "scope": "VERBS ONLY -- deliberately no objects and no motions",
+      "why": "object words would enumerate every item in the game; motion words include the magic words (XYZZY, PLUGH, PLOVER and each campaign's equivalents), so listing them would hand over puzzle solutions. It says what you can DO, never what exists or where.",
+      "also_excluded": [
+        "the FEE FIE FOE FUM incantation -- an action-class id, but the same kind of spoiler as XYZZY",
+        "purely numeric tokens, which Long 751 defines as vocabulary (1208->'7', 2053->'22') and which are puzzle inputs rather than verbs"
+      ],
+      "includes": "the engine's own convenience synonyms, but only where they actually resolve in that campaign",
+      "presentation": "entries that are the same word at different lengths are collapsed to the fullest spelling, since the classic files store vocabulary pre-truncated to five characters",
+      "counts": {
+        "Woods350": 114,
+        "NetBSD": 114,
+        "Woods430": 118,
+        "McDonald551": 162,
+        "Long751": 170
+      },
+      "costs_a_turn": false
+    }
+  },
+  "macshell": {
+    "what": "a Bourne-ish shell with POSIX utilities built in, plus a synthetic Linux-shaped /proc",
+    "library": "shared/libmacshell/ (shell.c parser, commands.c utilities, procfs.c, shellfs_posix.c, shellfs_mac.c)",
+    "docs": "shared/libmacshell/README.md",
+    "why_builtin": "Classic Mac OS has no fork/exec, so there is no child process to launch; the utilities are compiled in. That is the only structural difference from a Linux shell.",
+    "commands": "ls cd pwd cat head tail wc cp mv rm mkdir rmdir touch grep find echo ps env free df uptime uname date history clear help exit",
+    "syntax": "redirection > >> <, globbing * ?, single/double quotes with escapes, # comments, $? and $PWD expansion",
+    "omitted_deliberately": "chmod/chown -- HFS has no equivalent, so they would be theatre",
+    "proc": "meminfo uptime loadavg cpuinfo version stat filesystems mounts self and /proc/<pid>/{cmdline,comm,stat,status,cwd}; figures from FreeMem/MaxBlock/Gestalt/TickCount on Mac, host values elsewhere. MemAvailable maps to MaxBlock because on a fragmented Mac heap the largest single allocation is the honest answer. loadavg reports zeros because a cooperatively scheduled OS has no run queue to sample.",
+    "memory": "zero run-time allocation: fixed-size argv, glob buffer and 24-entry history ring; /proc generated on demand with no caching; one shared 512-byte transfer buffer so cp streams rather than slurps",
+    "frontends": "presents itself as a TextGame so the existing console/X11/Win32 frontends serve it unchanged; up-arrow history and a cwd prompt added to X11 and Win32",
+    "verified": {
+      "core": "built and exercised on POSIX -- navigation, globbing, redirection, grep -r, find, cp/mv/rm -r, mkdir -p, exit statuses, history, /proc",
+      "x11": "built and run; prompt and history confirmed",
+      "win32": "syntax-checked both word sizes against a stub windows.h; no mingw available",
+      "shellfs_mac.c": "NEVER COMPILED -- needs Files.h/Memory.h from Retro68. Written from the documented API; treat the first Retro68 build as a debugging pass."
+    },
+    "colour": {
+      "how": "ANSI SGR escapes emitted by ls/grep/errors, matching GNU conventions (dirs blue, grep filename magenta + line number green, errors red)",
+      "why_ansi": "it is what ls --color and grep --color actually emit, so console builds pass the bytes to a real terminal for free and colour stays a property of the text rather than a parallel data path",
+      "control": "'color off' / 'color on' builtin, mirroring --color=never/always",
+      "rendering": {
+        "unix/windows console": "passed through",
+        "x11": "parsed, XSetForeground per run",
+        "win32 gui": "parsed, SetTextColor per run",
+        "mac native": "parsed, Color QuickDraw where present",
+        "mac console": "STRIPPED -- RetroConsole cannot render escapes"
+      },
+      "never_load_bearing": "System 6 on a 68000 has NO Color QuickDraw -- a Mac Plus is black and white. So colour only ever reinforces something the text already says: errors read the same uncoloured, and ls -l still marks directories with 'd'. Every renderer may drop colour entirely and lose nothing.",
+      "pitfalls_handled": [
+        "line wrapping measures VISIBLE width with escapes stripped, or coloured lines wrap early",
+        "ls column padding is computed from the name length, not the printed length"
+      ],
+      "verified": "the parser and X rendering were exercised with a harness using the same code and screenshotted: blue directories, magenta/green grep, red errors, plain text untouched. Win32 syntax-checked in both word sizes."
+    },
+    "fastfetch": {
+      "command": "fastfetch (aliases: ff, neofetch)",
+      "fields": "OS, Host, System, ROM, Uptime, Shell, Display, WM, CPU, FPU, GPU, Memory, VM, Disk, Sound",
+      "sources": "Gestalt (system version, machine name, ROM, CPU, FPU, QuickDraw, VM, Sound), Memory Manager (FreeMem, gestaltPhysicalRAMSize), QuickDraw globals + GDevice for resolution and depth, PBHGetVInfo for disk",
+      "omitted_deliberately": {
+        "Packages": "Mac OS 7/8/9 has no package manager",
+        "Kernel": "no kernel in the Unix sense; System and ROM versions are shown under their own names rather than mislabelled as a kernel",
+        "Terminal": "the application IS the terminal",
+        "Locale": "the Script Manager models this quite differently from a POSIX locale"
+      },
+      "honesty_note": "Memory reports free space in the APPLICATION HEAP alongside physical RAM and says so; FreeMem() describes our partition, not the system, and printing it as system-wide free memory would mislead",
+      "logo": "the canonical rainbow Apple, coloured through the same ANSI path; strips cleanly to readable ASCII on a machine with no Color QuickDraw",
+      "verified": "layout and colour rendering exercised and screenshotted on the host build; the Gestalt paths compile only under Retro68 and are NOT verified here"
+    },
+    "variables": {
+      "supported": "NAME=value (persistent and command-prefix), $NAME, ${NAME}, ${NAME:-word}, ${NAME:=word}, ${NAME:+word}, ${NAME:?word}, ${#NAME}, $? $$ $0 $#, export, unset, set, env",
+      "quoting": "POSIX exactly: double quotes expand and suppress field splitting, single quotes suppress expansion entirely, unquoted expansions are field-split on blanks",
+      "design_note": "expansion happens INSIDE the tokenizer, not as a pass over the line, because whether a $ expands depends on which quotes surround it. The previous version expanded the whole line up front and so wrongly expanded inside single quotes.",
+      "arena": "words are built into a 2K arena rather than in place, since an expansion can make a word longer than its source text",
+      "not_implemented": "$1..$9 and \"$@\" (need script arguments); $! (needs background jobs, which need fork)",
+      "limits": "32 variables, 31-char names, 127-char values; fixed tables, no allocation",
+      "verified": "assignment, all five ${} forms, length, specials, export/unset/set/env, single vs double quote behaviour, field splitting (ls $F -> two operands vs ls \"$F\" -> one), and prefix-assignment restore"
+    },
+    "scripts": {
+      "run": "sh FILE / ./FILE / bare name (fresh positional params); . FILE and source FILE (current shell, params preserved)",
+      "supported": "if/then/elif/else/fi (multi-line and single-line), while/do/done, until/do/done, for NAME in WORDS, case/in/esac with |-separated glob patterns, break [n], continue [n], : true false, && || ;, test and [ ], read [-p] [-r], $1..$9 $# $@ $* $0, shift, exit [N], $(( )) arithmetic",
+      "shebang": "skipped -- meaningless without exec",
+      "not_supported": {
+        "pipelines and &": "no second process without fork()",
+        "$(...) and backticks": "command substitution wants a subshell"
+      },
+      "limits": "8KB script text, 200 lines, 8 block nesting levels, 4 script-call depth; while capped at 10000 iterations because a runaway loop on a cooperatively scheduled Mac locks the machine with no way to interrupt",
+      "design": "lines loaded whole into one arena with an offset table, because control flow jumps backwards (while) and forwards (if/else) and a line index is far cheaper than re-reading; block executor is recursive with nesting-aware terminator matching",
+      "bugs_found_while_testing": [
+        "no ';' separator, so 'if [ ... ]; then' ran `then` as a command -- added, quote-aware, at both shell and script level",
+        "no arithmetic, so no while loop could ever terminate -- added $(( )) with precedence",
+        "exit N did not propagate its status to the caller",
+        "$0 reported the shell rather than the script",
+        "the elif recursion was passed a line range EXCLUDING the closing fi, so every elif reported 'unterminated if'",
+        "case compared the LITERAL '$w' because its subject is read as text, not parsed as a command -- needed explicit expansion via sh_expand_word()",
+        "single-line 'if C; then X; fi' was unrecognised, so every one-line guard reported 'unterminated if'",
+        "the single-line if then assumed the line began with 'if' and skipped 3 characters, which chopped the front off every INDENTED guard"
+      ],
+      "read": {
+        "problem": "the shell is line-driven -- it returns to the frontend after each line -- so a script cannot block on stdin; in a GUI there is no stdin and the event loop IS the caller",
+        "solution": "each frontend supplies a reader via sh_set_reader(). Console uses fgets; X11 runs a NESTED event loop pumping redraws and keys until Return; Win32 runs a nested message loop with submit() capturing the line. This keeps the window responsive without rewriting the script executor as a resumable state machine.",
+        "semantics": "read FIRST REST gives REST the remainder of the line (POSIX); no names puts the line in REPLY; -p prompts; end-of-input makes read fail"
+      }
+    },
+    "text_tools": {
+      "tools": "sed sort uniq cut tr nl rev tac tee fold paste comm basename dirname seq",
+      "why_files_not_pipes": "no fork() means no second process to pipe into; the tools read named files and compose through redirection",
+      "regex": "shregex.c -- a small POSIX BRE engine (^ $ . * [abc] [^abc] [a-z] and escapes) shared by grep and sed. grep previously did SUBSTRING matching only, so this upgraded it too.",
+      "regex_omissions": "back-references, \\{n,m\\} intervals and alternation need saved backtracking state and unbounded recursion, which is a real hazard on a few-hundred-K machine; unsupported constructs are treated as literals so they fail safe",
+      "grep_i": "still substring matching; a case-folding regex engine would roughly double its size for a flag nearly always used with a plain word",
+      "memory": "streaming tools hold one line; sort/tac use a bounded 400-line/16KB table and REPORT when a file is too big rather than truncating silently"
+    },
+    "man": {
+      "pages": "man (list), man sh, man scripting, man builtins, man proc; aliases intro/bash/script",
+      "why_compiled_in": "a disk image carrying the shell will not reliably carry documentation beside it, and a manual you cannot count on is worse than none. ~13KB, in the code segment, costing nothing until read.",
+      "man_sh": "documents SAME AS BASH (quoting, expansion, field splitting, operators, builtins) and DIFFERENT FROM BASH (pipelines, &, command substitution, functions, arrays, [[ ]], local/declare) with the reason for each and the workaround",
+      "man_scripting": "running scripts, control flow, read, a worked example, and a bash-to-macshell conversion table"
+    },
+    "functions": {
+      "syntax": "name() { body }  with return [n]; called like any command; $1.. bound to arguments and the caller's restored on return",
+      "earlier_claim_was_wrong": "a previous round said functions 'need a call stack there is no room for'. That was overstated -- SVR2's Bourne shell had them on PDP-11-class machines and ash has them in embedded footprints. Corrected in the README and man pages.",
+      "how_it_fits": {
+        "body_stored_once": "copied into a shared pool at definition (necessary only because the defining script's buffer may be reused), then executed through the same run_block() via a lightweight Script VIEW pointing at the pool -- no copy per call, and no second 8K structure",
+        "params_by_reference": "positional parameters live in an arena and are held as pointers, so a frame is 9 pointers + count + arena mark = 44 bytes instead of 1152"
+      },
+      "cost": "under 4KB static: 2048 pool + 320 table + 240 line index + 1024 param arena + 352 frames",
+      "limits": "16 functions, 2KB body text, 120 body lines, 8 calls deep. The depth cap is about the C STACK, not memory: run_block recurses and a runaway recursion crashes a Classic Mac rather than raising an error.",
+      "scope": "variables are global; no `local`, which is a bash extension rather than POSIX",
+      "bug_found": "echo was running its arguments through the general option parser, so `echo \"-- heading --\"` printed nothing. echo takes only -n, as it does elsewhere."
+    },
+    "optimisation": {
+      "result": "static RAM 84,576 -> 49,132 bytes; 35,444 freed (41%), no functionality removed and several limits raised",
+      "diagnosis": "every large buffer was a FIXED array holding VARIABLE data, each reserving its own worst case permanently: 4x8K script buffers (32K), sort/tac pool (16K), glob 32x256 (8K), history 24x256 (6K) = 62K held so four unlikely worst cases could coincide",
+      "fix": "one 20K pool with a STACK discipline (shpool.c). Lifetimes were already strictly nested -- script outlives the sort it runs, which outlives the glob that fed it -- so callers mark, allocate what they need, and release to the mark. No free list, no fragmentation, one offset of bookkeeping.",
+      "bonus": "limits went UP: a single script may use the whole pool rather than an 8K slice, and sort can exceed the old 16K ceiling when nothing else holds the pool",
+      "could_not_move": "function bodies keep a separate 2K region -- they must outlive the defining script, and the shared pool releases in stack order when that script exits, which would reclaim bytes the function still needs",
+      "leak_found": "glob expansions were allocated per command and never released, losing a few bytes per globbed command for the session. Commands now release their mark on every exit path; verified at zero growth over repeated runs.",
+      "visibility": "`free` now reports pool size, free and peak",
+      "verified": "all three test scripts byte-identical before and after; 8 desktop binaries; shell core clean for 68k"
+    },
+    "path_separator": {
+      "problem": "HFS uses ':' as separator and permits '/' IN names; Unix syntax is the mirror image. A Mac file named 'Read/Me' is legal on disk and was unreachable from the shell -- readdir handed the name back verbatim and the shell split it as a path.",
+      "was_broken": "the original code converted only Unix->HFS ('/'->':') with NO reverse conversion, so any file whose HFS name contained a slash could be listed but never opened",
+      "fix": "swap the two characters in BOTH directions at the boundary, which is what macOS does at its own POSIX boundary. Finder 'Read/Me' is shell 'Read:Me'; Finder 'Notes:2024' is shell 'Notes/2024'.",
+      "lossless": "each character is illegal in the domain it translates into, so no name either side can express is unrepresentable in the other",
+      "applied_in": "unix_to_hfs(), pstr_to_c() (names from readdir/stat), shfs_fopen(), and the leaf name in shfs_rename() -- all four must agree",
+      "verified": "the conversion logic was extracted and tested on the host: paths convert correctly and leaf names round-trip losslessly. The Mac backend itself still cannot be compiled here."
+    },
+    "build_fixes": [
+      {
+        "id": "win32_stat",
+        "cause": "the _WIN32 branch used Microsoft-CRT spellings (_stat, struct _stat, _S_IFDIR) and included <sys/stat.h> only in the POSIX branch, so mingw had no declaration for any of them",
+        "fix": "include <sys/stat.h> unconditionally and use plain stat()/S_IFDIR, which BOTH mingw and POSIX provide. The underscore spellings bought nothing except a build failure."
+      },
+      {
+        "id": "mac_time_h",
+        "cause": "procfs.c included <time.h> unconditionally, but Retro68's <time.h> does not define clock_t unless other headers come first",
+        "fix": "the include is now guarded to the host build, which is the only path that uses clock() -- the Mac path uses TickCount()"
+      },
+      {
+        "id": "mac_appliczone",
+        "cause": "mem_total_kb() called ApplicZone() with no prototype in scope (wrong header name: Memory.h rather than MacMemory.h), so it returned int and the THz assignment failed",
+        "fix": "use Gestalt(gestaltLogicalRAMSize) instead of walking the application zone by hand -- it needs no prototype gymnastics, does not depend on the layout of a Memory Manager structure, and is closer to what /proc/meminfo means by MemTotal. Header corrected to MacMemory.h as well."
+      }
+    ],
+    "stubs": {
+      "location": "tools/stubs/",
+      "purpose": "minimal fake Mac and Windows headers so MAC_PORT and _WIN32 paths can be SYNTAX-CHECKED on a Linux machine without Retro68 or mingw",
+      "catches": "undeclared functions, missing includes, wrong argument types, pointer-width mistakes (-DSTUB64), non-existent struct members",
+      "cannot_catch": "semantics -- a real Retro68/mingw build remains the only proof",
+      "result": "all 12 macshell files now check clean under MAC_PORT, including shellfs_mac.c which had never been through a compiler at all. All three bugs that reached the real build would have been caught."
+    },
+    "platforms": {
+      "built_for": [
+        "Classic Mac OS (console via RetroConsole, and windowed)",
+        "Unix (console and X11)"
+      ],
+      "not_built_for": "Windows -- it already has cmd, PowerShell and WSL, so a Unix shell emulator adds nothing there. macshell exists for Classic Mac OS, which has no shell at all.",
+      "removed": [
+        "macshell Windows targets from desktop/CMakeLists.txt (via a unixOnly flag on add_game_frontend)",
+        "the entire _WIN32 branch of shellfs_posix.c -- dead weight that nothing exercised, and the source of a real build failure",
+        "the TG_GAME_SHELL read-hook and nested message loop from platform/win32/win32_main.c"
+      ],
+      "unaffected": "the GAMES still build for Windows in both word sizes; shcolor.c stays in the common set because the game transcripts use it"
+    },
+    "unimplemented_trap_fix": {
+      "symptom": "MacShell-68k bombed at once in Mini vMac with 'unimplemented trap'",
+      "cause": "Mini vMac emulates a Macintosh Plus: a 68000 with NO Color QuickDraw, and Gestalt only arrived in System 6.0.4. Two calls were made unconditionally -- Gestalt (procfs and fastfetch) and GetMainDevice (fastfetch, a Color QuickDraw routine). Calling either where it does not exist is fatal.",
+      "fix": "shared/libmacshell/mactrap.c. Every Gestalt call now goes through mac_gestalt(), which first checks the trap is implemented by comparing its address against _Unimplemented -- Apple's own documented test. GetMainDevice is behind mac_has_color_qd(). Missing traps yield 'unknown' rather than a bomb, so fastfetch and /proc still work on a Plus, they just report less.",
+      "why_trap_test_not_version_test": "guarding on machine type or System version is the wrong question; the right one is whether the trap is present, which is what the availability test asks directly",
+      "second_problem": "macshell had NO .r file, so no SIZE resource and whatever default partition the System handed out. Added macshell/macshell.r at 512K preferred / 384K minimum -- deliberately modest so it still runs on a 4MB Plus, and sufficient for the 20K pool, ~29K of static tables and the built-in manual.",
+      "verified": "all 13 macshell sources compile clean under MAC_PORT with the stubs; not yet run on hardware"
+    },
+    "session_fixes": {
+      "68k_bomb": {
+        "cause": "NOT traps -- RetroConsole itself does not work on 68k under Mini vMac/System 7.5.5, though it is fine on PowerPC (confirmed working on Mac OS 9). Reported by the user, who had hit this before with other Retro68 console apps.",
+        "fix": "macshellNative/ -- macshell on the same native QuickDraw frontend the games use, with the libnativeui transcript widget, a File menu, up-arrow history and a nested event loop for mid-script read(). USE THIS ON 68k; the console build remains for PowerPC."
+      },
+      "shell_name": "renamed to /bin/macsh throughout: shebangs, $0, SHELL, /proc/self, ps, uname, man pages. /bin/sh would imply a POSIX shell with pipelines and command substitution, which this is not.",
+      "touch_failure": "`touch afile` at / failed mutely. / is the volume list, not a directory anything can be created in, and unix_to_hfs correctly refuses it -- the error now says so.",
+      "proc_invisible": "/proc worked but never appeared in `ls /`, because the root listing enumerates volumes. Both backends now emit it as the first root entry.",
+      "ls_R": "-R was accepted by the option parser and silently ignored, so `ls -alR` listed only the top level. Implemented recursively.",
+      "cpu_misidentified": {
+        "reported": "a 604e machine was reported as a PowerPC 750",
+        "cause": "the built-in table put 750 at 0x0109 (actually the 7400) and had NO entry for 0x0107, so 604e fell through the default",
+        "fix": "corrected and extended the fallback table, and added the JSON database below"
+      },
+      "rom_revision": "gestaltROMVersion was printed as a bare hex word. Now shown as major.revision plus the raw word, with gestaltROMSize alongside."
+    },
+    "machine_database": {
+      "file": "macmodels.json, shipped BESIDE the application and copied onto the disk image",
+      "why_not_compiled_in": "about 6KB of model tables would be permanently resident to answer a question fastfetch asks once, if ever",
+      "how": "machinedb.c opens the file on demand, scans it a line at a time with fgets and two string searches, and closes it. Nothing is cached. The JSON is written one object per line precisely so it can be scanned without a parser holding a tree in memory -- a real JSON parser would cost more RAM than the data it reads.",
+      "contents": "46 machines and 16 CPU ids, with name, CPU, clock, year and ROM size",
+      "extending": "edit the file; no rebuild needed",
+      "degradation": "every lookup returns 0 if the file is absent, and callers fall back to Gestalt alone, so the shell works with or without it",
+      "verified": "7600 (id 112) resolves to PowerPC 604e @ 200 MHz, 1996 -- the machine that was previously misreported"
+    },
+    "verification_pass": {
+      "done": "the compile pass missed last session, now completed",
+      "found_three_real_defects": [
+        "macshellNative/CMakeLists.txt linked `macnativeui`, which does not exist -- the target is `nativeui`. The link would have failed immediately.",
+        "macshellNative.c had a dead pascal ScrollAction() calling TV_HandleScrollbarPart(), a function the transcript widget does not have",
+        "TV_Init() was passed &gTranscriptRect; it takes the Rect BY VALUE"
+      ],
+      "result": "all 15 macshell sources compile clean under MAC_PORT, including macshellNative.c which had never been compiled at all",
+      "expected_warnings": "'DRVR' multi-character constants, \\p Pascal strings and their pointer signedness -- Retro68 handles these natively; host gcc does not. Noise, not defects.",
+      "stubs_shipped": "the full 15-header Toolbox stub set is now in tools/stubs/ so this check is repeatable rather than something rebuilt from memory each time",
+      "unchanged": "adventure core clean, desktop builds clean, 287 checks 0 failures"
+    }
+  },
+  "nativeui_ansi": {
+    "what": "the transcript widget now honours ANSI SGR escapes, so colour and styling work in the native Mac frontends",
+    "approach": "taken from RetroConsole: attributes map to TextFace() (bold/italic/underline), which are Font Manager calls that work on a black-and-white Mac Plus. Colour uses ForeColor() -- ORIGINAL QuickDraw, present since the 64K ROM, safe on a 68000, and simply black on a 1-bit screen. Nothing touches Color QuickDraw, so nothing can raise an unimplemented trap.",
+    "cost": {
+      "code": "+214 bytes in transcript_view.c",
+      "parser": "shcolor.c 918 bytes, already linked",
+      "ram": "0 -- escapes stay inline in the existing line buffer and are parsed at draw time"
+    },
+    "detail": "line measurement strips escapes first, or styled lines wrap early; a line with no escapes yields one run so unstyled output costs nothing",
+    "deliberately_not_taken": [
+      "per-cell attribute grid -- the single largest cost in RetroConsole, and what makes cursor addressing possible; a transcript appends and never moves back",
+      "cursor addressing, save/restore, erase-in-display/line, scroll regions -- all meaningless without the cell grid",
+      "blinking cursor -- TextEdit already provides one in the input field"
+    ],
+    "verified": "compiles clean under MAC_PORT; the same escape parser already drives the X11 frontend, where the rendering was screenshot-verified",
+    "font_size_inverse": {
+      "api": "TV_SetFont(fontNum,size), TV_GetFontNum/Size, TV_SetInverse(on), TV_GetInverse",
+      "menus": "macshellNative gains a Font menu filled at run time via AppendResMenu('FONT') -- hard-coding a font list would be wrong on any machine but the author's -- and a View menu with 9/10/12/14/18 point plus White on Black, both ticked to match state",
+      "design": "widget state, not port state: applied before every measure and draw, so a frontend that also draws (macshellNative draws its own prompt) cannot leave the port in the wrong font",
+      "inverse_details": [
+        "EraseRect uses the port's BACK colour, so inverting without setting it leaves white gaps behind black rows",
+        "text drawn in srcOr so each run does not paint a white box behind itself and undo the inversion",
+        "the SGR default-colour case follows gTVInverse, or reset-to-default would draw black on black"
+      ],
+      "limitation": "changing font or size does NOT re-wrap existing lines -- the widget stores them already wrapped and no longer has the original text, same as TV_Resize. New output uses the new metrics.",
+      "cost": "+396 bytes code, 6 bytes state (measured, not estimated)",
+      "verified": "transcript_view, macshellNative AND adventureNative all compile clean under MAC_PORT, so the shared-widget change did not break the games"
+    },
+    "build_fix": {
+      "reported": "shcolor.h: No such file or directory, building libnativeui for both 68k and PPC",
+      "cause": "transcript_view.c gained #include \"shcolor.h\" while shcolor lived in libmacshell, which libnativeui neither includes nor links",
+      "second_and_worse": "even with the include fixed, the GAMES would have failed at LINK time -- shcolor.o was only in macshell_core, and adventureNative links nativeui/adventurecore/maccommon, not macshell_core",
+      "fix": "moved shcolor.c/.h into shared/libcommon. It is now shared by the games and the shell, and libcommon is what everything already links; maccommon exports its include directory PUBLIC so nativeui picks it up transitively. Desktop Makefile and CMake paths updated.",
+      "also_cleaned": "shellfs_mac.c was listed in macshell_core AND in both app targets -- benign with a static library but redundant; removed from the apps",
+      "why_my_check_missed_it": "I verify Mac paths by copying sources into one flat directory, which makes every header resolve regardless of what the build system would find. tools/stubs/README.md now documents compiling with the REAL per-target -I paths, and that is how this was re-verified."
+    },
+    "monaco_fix": {
+      "reported": "'monaco' undeclared in transcript_view.c, both 68k and PPC",
+      "real_cause": "Retro68's Universal Interfaces do NOT define the old lowercase font names -- they are kFontIDMonaco there. transcript_view.h does include <Fonts.h>, so the header was present; the constant simply does not exist. systemFont and applFont DO exist, which is why the games were unaffected.",
+      "fixes": [
+        "the widget no longer names a font at all: TV_Init captures whatever font the frontend already set on the port, which is better behaviour anyway since the frontend decides the look",
+        "macshellNative asks the Font Manager by name -- GetFNum(\"\\pMonaco\", &n) -- which works on every System and cannot fail to compile. GetFNum leaves 0 (the system font) for an unknown name, exactly the fallback wanted."
+      ],
+      "stub_root_cause": "my stubs defined `monaco`, and defined font constants in Quickdraw.h rather than Fonts.h, making them MORE PERMISSIVE than the real toolchain. Corrected, and tools/stubs/README.md now states the rule: if unsure whether the real headers define something, leave it out -- a false pass costs a round trip through a real Mac build, a false failure costs a minute."
+    },
+    "link_fix": {
+      "reported": "undefined references to HiWord, LoWord, OpenDeskAcc (macshellNative) and debugOn (transcript_view via libnativeui), both architectures",
+      "causes": {
+        "HiWord/LoWord/OpenDeskAcc": "Retro68's Universal Interfaces do not provide these as linkable symbols. Every game frontend carries an #ifndef compat block defining them; macshellNative was written without one.",
+        "debugOn": "each GAME CORE defines it (adventure_core.c, wump_core.c, spirhunt_core.c) and libnativeui references it through dlog_write_chk(). macshell_core had no equivalent, so macshellNative had nothing to resolve against."
+      },
+      "fixes": [
+        "added the same compat block the games carry to macshellNative.c",
+        "shell.c now defines `int debugOn = 0;`, matching every other core library"
+      ],
+      "systemic_fix": "tools/check-mac-link.sh plus tools/stubs/stubimpl.c -- no-op implementations of every stubbed Toolbox routine, so the Mac apps can actually be LINKED on the host. -fsyntax-only proves a call compiles and says nothing about whether it resolves; this closes that gap and immediately found further stub gaps (SetControlValue, GetClip, Draw1Control, TEDelete, GetNewDialog and others).",
+      "also_corrected": "the stub defined HiWord/LoWord as macros, which would have hidden a missing compat block -- removed, matching Retro68",
+      "verified": "macshellNative and adventureNative both LINK; desktop builds clean; 287 checks 0 failures"
+    },
+    "rez_fix": {
+      "reported": "Rez: Can't find type definition for 'MBAR' / 'MENU' in macshellNative.r, both architectures",
+      "cause": "macshellNative.r included Retro68APPL.r, which is for the CONSOLE applications and does not define the MENU or MBAR templates. The game frontends include Types.r and MacTypes.r; this file now does the same and follows their idioms throughout.",
+      "note": "Retro68APPL.r DOES provide SIZE -- macshell/macshell.r declares one with only that header and builds -- so the problem is specific to the UI resource types",
+      "new_check": "tools/check-mac-resources.sh lints .r files: any file declaring MENU/MBAR/DLOG/ALRT/DITL/WIND/CNTL must include Types.r. Calibrated to types OBSERVED to fail; SIZE is deliberately excluded because flagging it would be a false positive, and a lint with false positives gets ignored.",
+      "umbrella": "tools/check-mac.sh now runs all three: compile with real include paths, link against stubs, lint resources"
+    }
+  },
+  "session_fixes_windowing": {
+    "window_sizes": "macshellNative gains a Window menu: four profiles chosen against classic screen sizes (480x270, 600x400, 760x520, 960x660), 'Fit to Screen' (Cmd-M) to maximise, and live resizing via the grow box. Every size is CLAMPED to the real screen minus menu bar, title bar and margin, so a profile bigger than the display becomes 'as large as fits' rather than a window with its controls off the edge. Profiles too large for the screen are greyed out rather than silently clamped. At startup the largest profile that fits is chosen automatically.",
+    "inverse_video": "inverting only affected the transcript; the input box, its frame and its text stayed black-on-white because TextEdit draws with the PORT's colours and the frontend never set them. ApplyInputColors()/DrawInputFrame() now set fore and back before every draw of that area, and toggling inverse repaints the whole window rather than just the transcript.",
+    "ls_slow_with_gaps": "TV_AppendText() commits whatever is left as a line at the END of every call, so a caller writing half a line -- ls, one padded column at a time -- got a SEPARATE line per write, plus a redraw each. The native frontend now buffers partial output and hands it over only when a newline arrives.",
+    "cannot_browse_disks": "unix_to_hfs() produced 'Macintosh HD' for a volume where HFS requires 'Macintosh HD:' -- without the trailing colon PBGetCatInfo looks for a FILE of that name in the default directory, so `cd` into any disk reported 'Not a directory'. A comment in that function claimed the File Manager tolerated its absence; it does not, for volumes. Fixed by appending ':' when the path has a single component.",
+    "fake_root": "'/' is now genuinely synthetic: it lists the mounted volumes plus /proc, and NOTHING can be created in it. Previously `touch /afile` produced an HFS name with no volume component, the File Manager applied it to the default directory, and a stray file appeared in the application's own folder that `ls /` could not show. touch, mkdir and fopen all refuse it, and the errors now say '/ lists the mounted disks; create files inside one' rather than 'Cannot touch'. `cd` at the root suggests `ls /` and quoting names with spaces.",
+    "combined_disk": "tools/make-combined-disk.sh builds one HFS volume with :68k:, :PPC: and :Data: folders, run automatically by build-all-archs.sh when hfsutils is present. Applications are copied with `hcopy -m` so the RESOURCE FORK survives -- without it a Classic application will not launch. TESTED here with hfsutils and valid MacBinary fixtures: correct three-folder layout, APPL type and resource forks preserved. One bug found and fixed in testing: `hcd :` does NOT return to the volume root, which nested PPC and Data inside 68k; the script now navigates by volume name."
+  },
+  "session_fixes_reported": {
+    "cmake_artifacts_on_disk": "the combined-image script matched CMake's compiler-probe .bin files (CMakeDetermineCompilerABI_C and friends). Anything under CMakeFiles/ is build machinery and is now excluded. Both shell builds are kept, as requested.",
+    "only_saw_one_disk": {
+      "status": "SECOND attempt -- the first did not work",
+      "first_attempt": "took ioVRefNum from a full-pathname lookup and passed it to the enumeration. Still wrong: every listing showed the disk the application was installed on.",
+      "why_that_was_a_guess": "it assumed the File Manager parses the volume out of a pathname in ioNamePtr when ioVRefNum and ioDirID are both 0. That is documented behaviour but it is not what was observed, and I reasoned about it from a description rather than evidence.",
+      "second_attempt": "resolve_path() walks the path EXPLICITLY: find the volume by NAME with PBHGetVInfo to get its vRefNum, start at fsRtDirID (2), then resolve each component with PBGetCatInfo scoped to the parent's (vRefNum, dirID). No pathname is ever handed to the File Manager, so nothing can fall back to the default volume. readdir, stat and fopen all use it.",
+      "diagnostic": "added an `fsdebug PATH` command reporting the vRefNum, dirID, parent and leaf a path resolves to. A wrong listing looks identical whatever the cause; this turns a description into facts if it is still wrong."
+    },
+    "cat_could_not_read_files": {
+      "symptom": "cat on a file in another folder reported 'No such file or directory' while a file beside the application worked",
+      "cause": "Retro68's fopen does not accept a full HFS pathname -- it resolves against the default directory. The path was correct; fopen simply could not use it.",
+      "fix": "shfs_fopen now sets the default directory to the file's parent with PBHSetVol and opens the leaf name, which works at any depth on any volume. The old full-path attempt remains as a fallback.",
+      "note": "only the DATA fork is read. A document whose text lives in its RESOURCE fork -- many old read-me files -- will still look empty, which is documented in `man cat`."
+    },
+    "prompt_characters_overlapped": "the prompt was drawn straight over whatever was there, so a shorter path left the tail of the previous one behind and the two overlapped -- 'Mini' rendering as 'M$ni'. The strip is now erased before drawing.",
+    "clear_drew_a_glyph": "`clear` emitted a form feed, which the transcript drew as an unrecognised character. There is no terminal to interpret it. Added sh_set_clear(): the frontend installs a handler -- TV_Clear on the Mac, ANSI on a console, buffer reset on X11 -- and a frontend without one says so rather than corrupting the display.",
+    "man_pages_to_json": {
+      "file": "manpages.json, read on demand and never cached",
+      "freed": "man.o went from 11,524 bytes of text + 2,336 data to 1,909 text + 0 data -- about 12 KB out of the binary",
+      "content_driven": "the code knows NO page names. `man` with no argument lists whatever the file holds; adding a page needs no rebuild. Aliases live in the file too.",
+      "detail": "per-command pages with worked examples in the Unix style -- ls, cd, cat, grep, sed, sort, read, test, fastfetch -- alongside the existing overviews",
+      "bug_found_in_testing": "the end-of-body test matched ANY ']', so every page was truncated at the first synopsis line containing one -- 'sed [-n] SCRIPT'. The test is now structural: the bracket must be the first thing on its line."
+    }
+  },
+  "cat_resourcefork": {
+    "why": "a Macintosh file has two forks and stdio only opens the DATA fork, so a document keeping its text in the RESOURCE fork -- many old read-me files -- looked empty to cat. That is a different problem from not finding the file.",
+    "api": "shfs_rsrc_open/read/close in shellfs.h. A separate API rather than a mode flag on shfs_fopen, because the resource fork cannot be reached through stdio at all: the Mac backend uses PBHOpenRF and PBRead directly.",
+    "option": "--resourcefork (--rsrc accepted). Deliberately NOT a single letter: -r means recursive elsewhere in this shell and reusing it would be a trap. Parsed before the short-option parser, which stops at '--'.",
+    "output": "the fork is structured data, not text -- type tags, lengths and offsets between the readable parts. Printable runs are printed and the rest discarded; runs shorter than four characters are dropped, or the four-character type tags and length fields bury the text between them.",
+    "host_behaviour": "the POSIX backend fails the open rather than falling back to the data fork, so the command cannot look as though it worked when it did something else.",
+    "verified": "filtering logic tested against synthetic resource-fork bytes (type tags, length fields, binary noise around real text) -- 'Welcome to StuffIt!', 'Read this first.' and 'Version 1.0' extracted cleanly; on the host the command reports it cannot open a resource fork. The Mac PBHOpenRF path compiles and links but has NOT been run.",
+    "documented": "man cat rewritten with the fork explanation and worked examples"
+  },
+  "project_name": "bsd2mac (renamed from bsd-games-fixed)",
+  "session_fixes_build": {
+    "pbreadsync_undefined": {
+      "cause": "I used PBReadSync and PBCloseSync for the resource fork. Retro68's Universal Interfaces do not export those names -- I assumed them.",
+      "why_the_link_check_missed_it": "I had ADDED STUBS for the names I invented, so the check could not fail. A stub written to match the code rather than the toolchain proves nothing.",
+      "fix": "use FSRead and FSClose, which Retro68's own runtime calls (visible in its syscalls.c), so they are known to exist. FSRead also reports a short read through its count argument, which is what is wanted at the end of a fork. The invented names are removed from the stubs and the real ones added."
+    },
+    "humount_no_volume_is_current": {
+      "cause": "add_datafile_to_disk ran a mount/copy/unmount cycle PER FILE, so two data files meant two cycles on the same image. Tested both patterns with real hfsutils: each works in isolation, so the failure was a race between targets under a parallel make, not the sequence itself.",
+      "fix": "tools/add-datafiles.sh does one mount cycle for all files, isolates HCWD per invocation with mktemp, and ALWAYS EXITS 0. A data file is not worth failing a build over: macmodels.json and manpages.json are both read on demand and degrade gracefully when missing.",
+      "honest_limit": "one cycle reduces the exposure; it cannot be proven to eliminate a race I could not reproduce here. The always-exit-0 behaviour is what makes it harmless either way."
+    }
+  },
+  "libmacscreen": {
+    "what": "a cursor-addressable character screen over plain QuickDraw -- the thing the transcript widget cannot do and the reason RetroConsole was previously the only option for a full-screen program",
+    "api": "scr_open/close, scr_size, scr_move, scr_attr, scr_putc/puts/printf, scr_clear/clear_eol/clear_eos, scr_refresh, scr_getkey, scr_invalidate",
+    "design": {
+      "grid": "cells of character + attribute; writing marks the ROW dirty and scr_refresh draws only dirty rows -- a full-screen editor redraws constantly and repainting everything would crawl on a slow machine",
+      "runs": "each row is drawn as runs of equal attribute, one DrawText per run rather than per character",
+      "attributes": "bold and underline via TextFace, inverse by swapping the ink -- all work on a black-and-white screen",
+      "colour": "ForeColor/PaintRect only; original QuickDraw, so nothing here needs Color QuickDraw and nothing can raise an unimplemented trap on a 68000",
+      "cursor": "drawn as an inverted cell rather than a blinking caret -- there is no timer, and an editor wants to see where it is rather than watch it flash",
+      "keys": "arrows and editing keys arrive as control characters on Classic Mac OS and are mapped to SCR_KEY_* once here rather than in every caller"
+    },
+    "memory": "one static grid, no allocation: 30 x 100 cells at two bytes is 6KB plus a dirty flag per row",
+    "licence": "original to this project, permissive, deliberately GPL-compatible so nano can link it. Depends on NOTHING else in the tree.",
+    "verified": "compiles and LINKS clean against the stub Toolbox; all three Mac gates still pass",
+    "not_done": "nano itself. See the assessment: nano needs a curses subset built on this layer first."
+  },
+  "licence_finding": {
+    "checked": "none of libcommon, libmacshell, libnativeui or libmacscreen contains source derived from the game code -- verified by grep, not assumed",
+    "incompatibility": "the Gillogly Adventure source is BSD 4-CLAUSE, whose advertising clause is GPL-incompatible. It is confined to the game.",
+    "rule": "nothing GPL may ever link adventurecore. Nothing does, and nano has no reason to.",
+    "aggregation": "separate programs on one disk image is mere aggregation, which the GPL explicitly allows -- BSD-Games-All.dsk carrying both is fine",
+    "open_decision": "embedding nano INSIDE macshell makes that binary a combined work and it would ship under GPL-3.0. nano as its own application keeps macshell permissive. The screen layer supports either, so this can be decided later without rework."
+  },
+  "libmaccurses": {
+    "what": "a curses subset over libmacscreen, so a curses program can run on Classic Mac OS without ncurses",
+    "scope_from_measurement": "nano calls 33 distinct curses functions; all 33 are implemented, verified by extracting the call set from nano's source and comparing against the header. ncurses is roughly 100,000 lines and wants a terminfo database, none of which is needed to put characters on a Macintosh screen.",
+    "design": {
+      "windows": "a window is an origin and a size over the ONE shared screen grid -- no per-window backing store",
+      "refresh": "wnoutrefresh stages nothing (writes already reached the grid) and doupdate is the single flush, which is exactly what the wnoutrefresh/doupdate idiom asks for and means several windows refresh then paint once",
+      "clipping": "done centrally in Seek(), so a window cannot scribble over its neighbours",
+      "modes": "raw/cbreak/noecho/keypad are accepted and return OK. There is no line discipline to configure, and returning ERR would make a curses program conclude the terminal is unusable.",
+      "colour": "has_colors() returns FALSE -- the honest answer with no Color QuickDraw -- while start_color/init_pair succeed so a program calling them unconditionally is not derailed. A curses program is required to cope with a monochrome terminal, so this is a supported configuration rather than a gap."
+    },
+    "absent_deliberately": "terminfo (there is one terminal and it is the window), pads, menus, forms, mouse, wide characters -- none used by nano",
+    "licence": "original to this project, permissive, GPL-compatible. Depends only on libmacscreen, which depends on nothing.",
+    "verified": "compiles clean; links together with libmacscreen against the stub Toolbox; coverage checked against nano's actual call set",
+    "next": "nano itself: its POSIX dependencies (termios, fork, select, regcomp, pipe, waitpid, setlocale) still need shims or removal. The curses gap is now closed; the process/terminal gap is not."
+  },
+  "libmaccompat": {
+    "what": "the POSIX surface a curses editor expects, sized by measuring what nano references",
+    "three_groups": {
+      "real": "regcomp/regexec/regfree over the project BRE matcher, getpwuid/geteuid, getenv over a small fixed table -- these have meaningful answers on a Mac",
+      "meaningless_but_stubbed": "tcgetattr/tcsetattr and sigaction return SUCCESS. There is no line discipline and no signals; failing them would make a curses editor conclude the terminal is broken and refuse to start.",
+      "impossible_and_compiled_out": "fork, execvp, pipe, waitpid are deliberately NOT provided. Build nano with NO_PIPES/NO_SPELLER. A stub returning -1 would leave menu items that silently do nothing, which is worse than not offering them -- faking a process model is how a port looks finished while behaving strangely."
+    },
+    "regex_limitation": "REG_EXTENDED is accepted and IGNORED. The matcher does ^ $ . * and bracket expressions, not back-references, intervals or alternation. An ERE-only pattern finds nothing rather than something wrong.",
+    "verified": "regexec tested through the shim: literal, anchored, dot, star and bracket patterns all match at correct offsets; non-participating groups report -1 as POSIX requires"
+  },
+  "nano_port_progress": {
+    "milestone": "all 16 of nano's source files compile against the three layers",
+    "sweep": "0/16 -> 14/16 (completing curses.h) -> 16/16 (key codes, curscr)",
+    "surprise": "the first sweep's dominant errors were 1,221 uses of `bool` and 121 of `FILE` -- because my curses.h was TIDIER than the real one. A real curses.h drags in stdio.h and stdbool.h and programs rely on it. The POSIX layer largely held: regexec, sigaction and tcgetattr never appeared, because libmaccompat had already answered them.",
+    "files_added": [
+      "shared/libmaccompat/nano/config.h -- what autoconf would have concluded, by hand; autoconf cannot probe a cross-compiler because its tests compile AND RUN programs",
+      "shared/libmaccompat/nano/revision.h -- normally generated from git"
+    ],
+    "config_decision": "ENABLE_MULTIBUFFER is ON despite not wanting the feature: it also gates the next/prev links in openfilestruct, which nano.c dereferences outside any guard. Keeping the struct members is a smaller change than patching nano's source, and every patch is one more thing to carry at the next release.",
+    "what_this_does_not_prove": "it is a SYNTAX check with the HOST compiler. It does not prove the result links -- which is where the last three build failures in this project came from -- nor that Retro68 agrees, nor that it runs. napms returns immediately, beep is silent, and REG_EXTENDED patterns quietly find nothing; none of that shows up in a compile.",
+    "next": "link against the three layers and the stub Toolbox, then build under Retro68, then run it",
+    "link": {
+      "result": "LINKS -- 16 nano objects + 5 layer objects, 259,576 bytes on the host",
+      "exposed_8_undefined": "mvwaddch, mvwprintw, waddnstr, mvwaddnstr, wscrl, isendwin, halfdelay (curses functions the subset lacked) and free_chararray (nano's own)",
+      "method_lesson": "the earlier '33 of 33 covered' figure was measured against a FIXED LIST OF CURSES NAMES I WROTE DOWN. Seven real calls fell outside it. Grepping for names you thought of confirms only the names you thought of; the LINKER is what actually enumerates.",
+      "free_chararray": "not a fault of this port: nano guards the DEFINITION with !ENABLE_TINY || ENABLE_TABCOMP || ENABLE_BROWSER while text.c CALLS it unguarded. Enabling ENABLE_TABCOMP, the cheapest guard, fixes it without patching nano.",
+      "script": "tools/build-nano.sh reproduces compile and link, host or cross (CC=m68k-apple-macos-gcc)",
+      "remaining_all_on_hardware": "Retro68 header differences; behaviour of the stubs (napms returns at once, beep silent, wscrl repaints rather than copies, REG_EXTENDED quietly finds nothing); and memory on a real 68k"
+    },
+    "mac_app": {
+      "target": "nanoApp/ builds Nano-68k and Nano-ppc as real Macintosh applications",
+      "conditional": "the target only appears when nano's source is present, so a fresh checkout does not fail for want of an optional editor; build-all-archs.sh reports its absence explicitly rather than leaving it unmentioned",
+      "zero_patch": "nano.c is compiled with -Dmain=nano_main so nanoApp/nanomain.c can supply the real main(). A rename on the compiler command line is not a change to the source, so the count of modified nano lines stays at ZERO and there is nothing to reapply at nano's next release.",
+      "entry_point_does": "creates the window and hands it to the screen layer (no terminal to inherit) and builds argv from the Finder's documents (a double-clicked application gets none)",
+      "verified": "links with the real wrapper: 260,152 bytes",
+      "why_it_was_missing_before": "build-nano.sh was a standalone HOST check and nano was never added to the CMake build, so build-all-archs.sh had nothing to build -- correctly reported by the user as absent from the build log"
+    }
+  },
+  "libmaclaunch": {
+    "what": "the documents an application was launched with, so a double-clicked file opens -- a Macintosh application gets no argv",
+    "mechanism": "CountAppFiles / GetAppFiles / ClrAppFiles from the Segment Loader, NOT Apple Events. kAEOpenDocuments is the System 7 answer; CountAppFiles predates it, still works under System 7, and works on a Macintosh Plus under System 6 -- the machine this project exists for. The older mechanism costs nothing and covers every Mac.",
+    "api": "mac_launch_count, mac_launch_path, mac_launch_argv (fills a caller argv so a command-line main needs no changes), mac_launch_done",
+    "two_traps_handled": [
+      "af.vRefNum is a WORKING DIRECTORY reference, not a volume one -- it must go through PBGetWDInfo. Building a path directly from it points at the wrong place and would still look plausible, which is worse.",
+      "mac_launch_done() clears the Finder queue; leaving it makes the next launch inherit the same files. mac_launch_argv does it automatically."
+    ],
+    "printing": "CountAppFiles reports open-vs-PRINT. A print request is recognised and ignored rather than silently treated as an open.",
+    "nano_change": "four lines inside a MAC_PORT guard in main(), no existing line altered -- every changed line is one more to reapply at nano next release. See shared/libmaclaunch/USAGE.md.",
+    "regression_caught": "adding SegLoad.h to the stubs broke both native link checks until stubimpl.c included it -- the link gate caught it immediately, which is what it is for"
+  },
+  "nano_vendored": {
+    "what": "nano's src/ (18 files, 724K) and COPYING are vendored in tools/reference/editors/nano/. The build is now self-contained and offline.",
+    "why_the_earlier_reasoning_was_wrong": "the 'too large to vendor' policy came from VIM (17MB) and was applied to nano without rechecking. nano's source is under twice the size of this project's own campaign data. The user questioned it; measuring it changed the decision.",
+    "licence": "GPL-3, unmodified. COPYING travels with it. Vendoring DISCHARGES the obligation by construction: anyone given a disk image with the nano binary is owed the corresponding source, and it is in the same tree.",
+    "still_zero_patch": "nano.c is compiled with -Dmain=nano_main, a compiler flag rather than an edit. Updating to a newer nano is a copy, not a merge.",
+    "fetch_sh_now": "for UPDATING nano and for fetching vim; the build needs nothing from it",
+    "verified": "builds and links from the vendored path: 23 objects, 260,152 bytes"
+  },
+  "nano_build_visibility": {
+    "problem": "nano could not be found anywhere in the build output",
+    "cause": "SUCCESS WAS SILENT. nanoApp/CMakeLists.txt printed a message only on the SKIP path, and the build summary lists disk images without naming what is absent. A successful build, a target that never configured, and a compile failure all looked identical in a long log -- nothing to search for.",
+    "fix": [
+      "nanoApp now prints at configure time: \"nano: building Nano-<arch> from N source files\"",
+      "build-all-archs.sh has a dedicated nano section that reports either way -- source present or missing, built or not built per architecture, and points at the log when it did not build"
+    ],
+    "verified": "both states exercised: with nothing built it says NOT built and suggests the target may not have configured; with a disk image present it says built for 68k",
+    "note": "this does not yet explain WHY it did not build -- the build output has not come through. The next run will say, which is the point."
+  },
+  "retro68_build_failures": {
+    "68k_dirent": {
+      "error": "Retro68's <sys/dirent.h> is a bare #error \"<dirent.h> not supported\"; its regex.h and signal.h then cascade on off_t, ssize_t and pid_t",
+      "root_cause": "MY COMPAT HEADER WAS NEVER BEING USED. nano's definitions.h includes <dirent.h>, <regex.h> and <signal.h> DIRECTLY. On a Linux host those resolve to real system headers, so nanocompat.h was bypassed entirely and the host build passed. Declaring things in a header nobody includes achieves nothing.",
+      "fix": "shared/libmaccompat/posix/ -- shadow copies of dirent.h, regex.h and signal.h, placed on the include path BEFORE the toolchain's via target_include_directories(... BEFORE ...). Verified against a faithful reproduction of Retro68's headers: 6 errors -> 0.",
+      "dirent_deliberately_unimplemented": "DIR/opendir/readdir are DECLARED but not defined. With ENABLE_BROWSER off nothing calls them, and if something does, a link error naming the caller beats a stub that quietly reports every folder empty."
+    },
+    "ppc_appfile": {
+      "error": "unknown type name 'AppFile' in maclaunch.c, PowerPC only; 68k compiled cleanly",
+      "cause": "CountAppFiles and SegLoad.h are 68k Segment Loader machinery. A CFM application receives documents through kAEOpenDocuments instead.",
+      "fix": "maclaunch's implementation is now guarded to TARGET_CPU_68K. PowerPC reports no launch documents -- nano opens on an empty buffer and ^R still works. A missing convenience, not a broken editor, and recorded rather than left as a silent difference between architectures.",
+      "future": "Apple Events for CFM; every CFM machine runs System 7 or later, so it is available there"
+    },
+    "mistake_caught_before_shipping": "the first shadow set included sys/types.h, which broke the TOOLCHAIN'S OWN stdlib.h -- every nano file failed on int32_t inside a system header. Shadowing a header the toolchain itself depends on is a trap. Renamed to mactypes_compat.h; the three headers that ARE shadowed are safe precisely because nothing in the toolchain includes them.",
+    "real_finding_from_the_build": "nano's search.c reads regex_t.re_nsub, which my regex_t lacked. Added, always zero since the matcher has no capture groups. Found by building nano, not by reading the header.",
+    "simulation_limit": "a full host simulation of Retro68 is NOT achievable: the host has a complete POSIX environment that Retro68 lacks, so the shadows then collide with glibc's own sigset_t and getuid. Those collisions are artefacts of the host, not defects -- but the declarations are now guarded anyway, since a signature disagreeing with a real one is a compile error either way. The targeted reproduction (Retro68's three broken headers, nothing else) is the honest test and it passes.",
+    "round2_files_c": {
+      "progress": "both architectures now clear browser.c, chars.c, color.c and cut.c, failing identically at files.c -- the consistency across 68k and PPC is itself a good sign",
+      "errors": "struct stat incomplete; S_IRUSR/S_IWGRP/... undeclared; W_OK/X_OK undeclared; struct timespec incomplete",
+      "different_shape_from_round1": "<sys/stat.h> and <unistd.h> EXIST on Retro68 and are merely THIN, unlike <dirent.h> which is a bare #error. So they are EXTENDED with #include_next rather than shadowed -- replacing a working header throws away whatever else it declares, and shadowing sys/types.h had already broken the toolchain's own stdlib.h.",
+      "implementation": "stat/lstat/access/chmod live in a new posixfs.c, built on shfs_stat so the project has ONE path-resolution implementation rather than two that can disagree",
+      "honest_modelling": {
+        "st_mode": "directory/regular plus a fixed read-write set; HFS has no owner or mode, so anything finer would be invention",
+        "st_dev_st_ino": "left ZERO deliberately -- nano compares them to detect a file changing underneath it, and zero on both sides makes that a quiet no-op rather than a false alarm on every save",
+        "access": "answers by existence alone, which on Classic Mac OS is genuinely what 'can I write this' reduces to",
+        "chmod": "succeeds and does nothing; failing every save for a permission model that does not exist would be worse",
+        "lstat": "same as stat -- HFS aliases are resolved by the Finder, not the File Manager, so nano's symlink handling never triggers"
+      },
+      "file_split": "the POSIX shims moved out of nanocompat.c into posixfs.c: they need <sys/stat.h> and <unistd.h>, and pulling those in dragged nanocompat's own declarations into a fight with them"
+    },
+    "round3_posixfs": {
+      "error": "posixfs.c: struct stat incomplete, S_IFDIR/S_IRUSR undeclared -- MY OWN file, not nano's",
+      "cause": "posixfs.c did #include <sys/stat.h> and depended on the shim being found ahead of the toolchain's. It was not. The failure was silent in the worst way: the file compiled against a struct stat that had never been defined, and every member access reported a different error pointing at the USE rather than the cause.",
+      "second_real_bug": "struct stat used dev_t, which mactypes_compat.h never defined. Found by reproducing the toolchain conditions locally (a thin sys/stat.h behind my dirs) rather than by reading -- the local reproduction failed on dev_t immediately.",
+      "fix": [
+        "the definitions moved to macstat.h, included BY NAME so it cannot resolve to the wrong file",
+        "sys/stat.h is now a two-line shim: #include_next the toolchain's, then macstat.h -- nano has no choice but to include <sys/stat.h>, so it still sees the same definitions",
+        "added dev_t, nlink_t, uid_t, gid_t to mactypes_compat.h"
+      ],
+      "rule_recorded": "our own code never includes a shimmed header by its shimmed name. Include-order tricks are fine for code you do not control; for code you do, name the file.",
+      "verified": "reproduced the toolchain conditions locally -- a thin sys/stat.h declaring stat() without defining the struct -- and both paths compile clean: nano's <sys/stat.h> view and posixfs.c's by-name view"
+    },
+    "round4_timespec": {
+      "progress": "everything except nano now builds on BOTH architectures -- both shells with their data files, and Adventure full disk images. nano was down to TWO errors.",
+      "error": "struct stat has no member st_atim / st_mtim",
+      "cause": "nano uses the POSIX 2008 timespec members and assigns them wholesale (filetimes[0] = fileinfo.st_atim), so they must genuinely BE struct timespec -- scalars with similar names would not do",
+      "fix": "struct stat now carries st_atim/st_mtim/st_ctim as timespecs, with st_atime/st_mtime/st_ctime as macros onto tv_sec -- which is exactly how a real POSIX header does it, and lets code of either vintage compile unchanged. struct timespec had to move ABOVE struct stat, which uses it.",
+      "utimensat": "declared and stubbed to return -1. HFS DOES record file dates so this is implementable, it simply is not implemented -- and returning failure lets nano report that timestamps were not preserved rather than believe they were. Returning success would claim work that never happened.",
+      "verified": "reproduced nano use exactly (assigning st_atim to a struct timespec alongside the scalar spelling) against a thin toolchain header: 0 errors"
+    },
+    "round5_signals": {
+      "progress": "files.c cleared and nano got through nine more files -- browser, chars, color, cut, files, global, help, history, move -- failing at nano.c on three constants",
+      "error": "SA_RESETHAND, SIGSEGV, SIGABRT undeclared",
+      "why_my_first_edit_missed": "the signal numbers live in nanocompat.h, which signal.h merely forwards to; I patched signal.h and the replace silently matched nothing. Verified the constants landed this time rather than assuming.",
+      "fix": "the full set of Unix signal numbers and sigaction flags added to nanocompat.h",
+      "note_worth_keeping": "SIGSEGV and SIGABRT matter to nano specifically -- it installs handlers so a crash can still write the buffer out. That safety net CANNOT work here: there is no signal to catch a bus error with, and a crash takes the application with it as it always did on a Mac. The constants exist so the code compiles; the handlers are never called.",
+      "verified": "reproduced nano set_up_signal_handlers exactly -- struct sigaction, sigfillset, SA_RESETHAND, sigaction on SIGSEGV/SIGABRT/SIGWINCH -- against a thin toolchain header: 0 errors",
+      "unrelated_warning_in_the_same_log": "Adventure-ppc-full.dsk reported hmount unable to obtain lock. It is already non-fatal -- the step warns and the build continues -- so it degrades correctly, but it is a real hfsutils concurrency artefact under parallel make and worth watching."
+    },
+    "round6_timespec_and_regex": {
+      "progress": "nano now compiles 13 of 16 files; three errors left, in search.c, text.c and utils.c",
+      "timespec_redefinition": {
+        "error": "redefinition of struct timespec, plus unknown type name clock_t",
+        "cause": "Retro68 DOES have struct timespec, in <sys/_timespec.h> via <time.h>, and defines it UNCONDITIONALLY -- so a copy of ours collides however it is guarded. The clock_t error was FALLOUT: <time.h> aborted at the redefinition before reaching its own typedef.",
+        "fix": "macstat.h now includes <time.h> and defines no timespec of its own",
+        "correction": "an earlier comment in procfs.c blamed clock_t on <time.h> needing other headers first. That was wrong; this collision is the real cause. The comment has been corrected rather than left to mislead."
+      },
+      "regoff_t": "nano casts to regoff_t directly; added as a typedef and used for regmatch_t members",
+      "REG_STARTEND": {
+        "what": "a BSD extension, not POSIX. nano uses it to search a SUBSTRING -- rm_so and rm_eo become INPUTS marking the range.",
+        "decision": "accepted and IGNORED; the whole string is searched",
+        "behavioural_cost": "stated rather than hidden -- nano uses it to avoid matching past a line end where the buffer holds embedded nulls, so a search could report a match slightly beyond the intended range. Honouring it means teaching shregex about bounded input, which is a change to the matcher rather than a constant."
+      },
+      "verified": "reproduced all three nano uses together -- timespec assignment from st_atim, regexec with REG_STARTEND, and a regoff_t cast -- against a thin toolchain header: 0 errors"
+    },
+    "round7_clock_t": {
+      "error": "unknown type name clock_t, now in OUR posixfs.c via macstat.h including <time.h>",
+      "previous_diagnosis_was_wrong_twice": "first blamed on <time.h> needing other headers; then on the timespec collision. Both wrong.",
+      "actual_cause": "newlib <time.h> does NOT include <sys/types.h> -- clock_t is expected to be visible already. Including <time.h> cold fails on a header we never touched.",
+      "fix": "macstat.h includes <sys/types.h> BEFORE <time.h>",
+      "second_bug_found_same_round": "macstat.h used #pragma once but is reached by two spellings -- \"macstat.h\" from posixfs.c and \"../macstat.h\" from the sys/stat.h shim. #pragma once compares RESOLVED PATHS, which need not agree; a name-based include guard cannot be fooled by the route taken. Symptom was struct stat redefined.",
+      "the_real_lesson": "my local reproductions had glibc on the include path, so a missing definition was quietly supplied by a real system header and the check passed while the Mac build failed. tools/check-nano-headers.sh now builds a minimal fake toolchain and compiles with -nostdinc. A test that can be rescued by the host is not testing the port.",
+      "verified": "nano include path, posixfs.c and nanocompat.c all clean under the isolated simulation"
+    },
+    "round8_clock_t_final": {
+      "attempts": "clock_t has now been misdiagnosed three times: (1) time.h needs other headers first, (2) the timespec collision aborts time.h early, (3) sys/types.h supplies it. All wrong -- adding sys/types.h did not help either.",
+      "could_not_read_the_header": "tried to fetch newlib time.h to settle it; GitHub rate-limited. Rather than guess a fourth time, the fix sidesteps the question entirely.",
+      "fix": "macstat.h defines struct timespec itself AND sets newlib guard _SYS__TIMESPEC_H_ so a later <time.h> skips its own copy; clock_t is declared defensively under newlibs guard names. No <time.h> or <sys/types.h> include remains in our headers.",
+      "what_the_test_revealed": "putting the <time.h> include BACK still passed the isolated check. That is not a broken test -- it shows the clock_t declaration is the load-bearing fix and the include was never the problem once clock_t exists first.",
+      "residual_risk": "if Retro68 declares clock_t WITHOUT a guard, ours collides and the error reads conflicting types for clock_t. Remedy: delete our clock_t block. Recorded in macstat.h itself so whoever hits it has the answer to hand. Not testable from here."
+    },
+    "round9_posixfs_includes": {
+      "errors": "struct stat incomplete, mode_t and uid_t unknown, timespec incomplete -- all in OUR posixfs.c",
+      "cause": "posixfs.c relied on <sys/stat.h> resolving through our shim and on that shim pulling everything else in. It did not supply sys/types.h, which is where mode_t, uid_t and off_t come from.",
+      "my_own_contradiction": "the file carried a comment reading \"By NAME, not <sys/stat.h>\" directly above a line that included <sys/stat.h>. An earlier edit changed the code and left the warning explaining why it was wrong. Both now agree.",
+      "fix": "posixfs.c includes <sys/types.h>, <sys/stat.h>, <time.h>, <unistd.h> explicitly and in dependency order, so nothing depends on shim resolution",
+      "THE_CHECK_STILL_CANNOT_SEE_THIS": "removing <sys/types.h> from posixfs.c STILL PASSES check-nano-headers.sh while failing the real build. In the check the toolchain headers are a plain -I directory; in the real build they are the compiler system path reached via #include_next. The check is sound for \"do the declarations agree\" and blind to \"will it resolve\". Recorded in the script itself so the next person does not trust it further than it deserves.",
+      "honest_status": "this fix addresses every error in the log by construction, but it is NOT verified -- the only thing that can verify it is the real build"
+    },
+    "round10_include_path_split": {
+      "symptom": "posixfs.c: struct stat incomplete, mode_t and uid_t unknown, clock_t unknown -- despite including <sys/types.h> and <sys/stat.h> explicitly and in the right order",
+      "what_is_certain": "those includes ARE present and correctly ordered in the file; the errors are impossible unless the includes resolve somewhere other than newlib",
+      "fix_applied": "posixfs.c moved to its own target, macposixfs, WITHOUT posix/ on its include path. It implements stat() and needs the toolchains real struct stat; a shim in front of <sys/stat.h> is exactly what it must not see. Believing the shim was harmless on the way past cost three rounds.",
+      "NOT_VERIFIED": "the host check reports 0 errors WITH and WITHOUT posix/ on the path, so it cannot reproduce the failure and cannot confirm the fix. Three attempts at diagnosing include resolution from here have now failed.",
+      "what_would_settle_it": "gcc -H on that one file dumps the actual include tree -- which sys/types.h and sys/stat.h were really opened. That is a fact I cannot obtain remotely and have been substituting guesses for."
+    }
+  },
+  "real_toolchain_headers": {
+    "what": "tools/reference/toolchain-headers holds the ACTUAL newlib headers, fetched from the upstream mirror. Retro68 README: newlib is \"Currently unmodified\", so these are what the Mac build really compiles against.",
+    "why": "every earlier check ran against a toolchain I had INVENTED from error messages. It agreed with my assumptions because it was built from them, passed repeatedly, and three separate misdiagnoses of one clock_t error came out of it.",
+    "what_the_real_headers_disproved_immediately": [
+      "newlib DOES define struct stat -- with st_atim/st_mtim, the S_I* bits and S_ISDIR. macstat.h had been duplicating all of it, and that duplication WAS the collision. macstat.h is now only the prototypes newlib leaves to a port.",
+      "newlib declares geteuid/getuid as uid_t (unsigned short), not int. I had flagged this exact mismatch as an untestable residual risk one round earlier; the real headers turned it into a caught error in minutes.",
+      "clock_t settled: sys/types.h has #if !defined(__clock_t_defined) && !defined(_CLOCK_T_DECLARED). macstat.h sets both guards and supplies its own, so there is exactly one definition."
+    ],
+    "limits_stated": [
+      "machine/_types.h and a few generated headers are stand-ins; Retro68 ships its own machine layer which is not fetchable",
+      "newlib is the C library only -- this says nothing about the Mac Toolbox headers, which check-mac.sh covers separately"
+    ],
+    "result": "nano include path, posixfs.c and nanocompat.c all clean against the real headers"
+  }
+}

@@ -1,0 +1,156 @@
+diff --git a/Console/retro/ConsoleWindow.cc b/Console/retro/ConsoleWindow.cc
+index 5b36c71b42..03c443fd99 100644
+--- a/Console/retro/ConsoleWindow.cc
++++ b/Console/retro/ConsoleWindow.cc
+@@ -30,6 +30,21 @@
+ #include <functional>
+ #include <OSUtils.h>
+ #include <Traps.h>
++#include <Menus.h>
++#include <Windows.h>
++#include <Devices.h>
++
++// Events the console does not handle itself -- menu bar clicks, Cmd-keys,
++// desk accessory windows -- go to this hook first. It returns nonzero if it
++// handled the event. A program with menus sets it to its menu handler.
++extern "C" int (*retro_console_event_hook)(EventRecord *event);
++int (*retro_console_event_hook)(EventRecord *event) = NULL;
++
++// Called on every pass of the input wait loop, so a program can do
++// background work (a network server, say) while the console waits for
++// a key. Keep it short: typing waits for it.
++extern "C" void (*retro_console_idle_hook)(void);
++void (*retro_console_idle_hook)(void) = NULL;
+ 
+ using namespace std;
+ using namespace retro;
+@@ -109,10 +124,14 @@ char ConsoleWindow::WaitNextChar()
+         #endif
+         SystemTask();
+         Idle();
++        if(retro_console_idle_hook)
++            retro_console_idle_hook();
+         while(!getEvent(&event))
+         {
+             SystemTask();
+             Idle();
++            if(retro_console_idle_hook)
++                retro_console_idle_hook();
+         }
+ 
+         switch(event.what)
+@@ -142,8 +161,21 @@ char ConsoleWindow::WaitNextChar()
+                 }
+                 break;
+             case mouseDown:
++                if(retro_console_event_hook && retro_console_event_hook(&event))
++                    break;
+                 switch(FindWindow(event.where, &eventWin))
+                 {
++#if !TARGET_API_MAC_CARBON
++                    case inSysWindow:
++                        SystemClick(&event, eventWin);
++                        break;
++#endif
++                    case inMenuBar:
++                        // No handler: track the menu so the bar does not
++                        // look dead, then do nothing with the choice.
++                        MenuSelect(event.where);
++                        HiliteMenu(0);
++                        break;
+                     case inDrag:
+                         DragWindow(eventWin, event.where, boundsPtr);
+                         break;
+@@ -162,6 +194,19 @@ char ConsoleWindow::WaitNextChar()
+                         break;
+                 }
+                 break;
++            case keyDown:
++            case autoKey:
++                // Cmd-keys are menu shortcuts, not typed characters.
++                if(event.modifiers & cmdKey)
++                {
++                    if(retro_console_event_hook && retro_console_event_hook(&event))
++                        ;
++                    else if((event.message & charCodeMask) == 'q' ||
++                            (event.message & charCodeMask) == 'Q')
++                        exit(0);
++                    event.what = nullEvent;     // do not return it as input
++                }
++                break;
+         }
+     } while(event.what != keyDown && event.what != autoKey);
+ 
+diff --git a/Console/retro/InitConsole.cc b/Console/retro/InitConsole.cc
+index 7824815b07..443953f509 100644
+--- a/Console/retro/InitConsole.cc
++++ b/Console/retro/InitConsole.cc
+@@ -50,10 +50,17 @@ void retro::InitConsole()
+     Console::currentInstance = (Console*) -1;
+ 
+ #if !TARGET_API_MAC_CARBON
+-    InitGraf(&qd.thePort);
+-    InitFonts();
+-    InitWindows();
+-    InitMenus();
++    // Skip the Toolbox init if the program has done it already (qd.thePort
++    // is zero until InitGraf). Calling InitWindows or InitMenus a second
++    // time is not supported; the second InitMenus throws away the
++    // program's menu bar.
++    if(qd.thePort == NULL)
++    {
++        InitGraf(&qd.thePort);
++        InitFonts();
++        InitWindows();
++        InitMenus();
++    }
+ 
+     Rect r = qd.screenBits.bounds;
+ #else
+diff --git a/PEFTools/MakePEF.cc b/PEFTools/MakePEF.cc
+index e4d7fcadf4..65e282a95d 100755
+--- a/PEFTools/MakePEF.cc
++++ b/PEFTools/MakePEF.cc
+@@ -462,7 +462,13 @@ void mkpef(const std::string& inFn, const std::string& outFn)
+     textSectionHeader.totalLength = textSize;
+     textSectionHeader.unpackedLength = textSize;
+     textSectionHeader.containerLength = textSize;
+-    textSectionHeader.containerOffset = sizeof(PEFContainerHeader) + 3*sizeof(PEFSectionHeader);
++    // The code section starts on a 4 KB page in the file. With virtual memory on,
++    // the Code Fragment Manager file-maps code only when it is page-aligned; otherwise
++    // it copies all of it into the application heap, which the SIZE resource
++    // does not allow for.
++    const int headerSize = sizeof(PEFContainerHeader) + 3*sizeof(PEFSectionHeader);
++    const int textOffset = (headerSize + 4095) & ~4095;
++    textSectionHeader.containerOffset = textOffset;
+     textSectionHeader.sectionKind = kPEFCodeSection;
+     textSectionHeader.shareKind = kPEFGlobalShare;
+     textSectionHeader.alignment = 2;
+@@ -473,7 +479,7 @@ void mkpef(const std::string& inFn, const std::string& outFn)
+     dataSectionHeader.totalLength = dataSize + get(xcoffSections[".bss"].s_size);
+     dataSectionHeader.unpackedLength = dataSize;
+     dataSectionHeader.containerLength = dataSize;
+-    dataSectionHeader.containerOffset = sizeof(PEFContainerHeader) + 3*sizeof(PEFSectionHeader) + textSize;
++    dataSectionHeader.containerOffset = textOffset + textSize;
+     dataSectionHeader.sectionKind = kPEFUnpackedDataSection;
+     dataSectionHeader.shareKind = kPEFProcessShare;
+     dataSectionHeader.alignment = 2;
+@@ -513,8 +519,7 @@ void mkpef(const std::string& inFn, const std::string& outFn)
+     loaderSectionHeader.totalLength = 0;
+     loaderSectionHeader.unpackedLength = 0;
+     loaderSectionHeader.containerLength = loaderInfoHeader.exportHashOffset + exports.size();
+-    loaderSectionHeader.containerOffset = sizeof(PEFContainerHeader) + 3*sizeof(PEFSectionHeader)
+-                                            + textSize + dataSize;
++    loaderSectionHeader.containerOffset = textOffset + textSize + dataSize;
+     loaderSectionHeader.sectionKind = kPEFLoaderSection;
+     loaderSectionHeader.shareKind = kPEFGlobalShare;
+     loaderSectionHeader.alignment = 2;
+@@ -533,6 +538,8 @@ void mkpef(const std::string& inFn, const std::string& outFn)
+     out.write((char*)&loaderSectionHeader, sizeof(loaderSectionHeader));
+     if(verboseFlag)
+         std::cerr << "done.\nCopying text and data..." << std::flush;
++    for(int i = headerSize; i < textOffset; i++)
++        out.put(0);
+     {
+         char *buf = new char[textSize];
+         

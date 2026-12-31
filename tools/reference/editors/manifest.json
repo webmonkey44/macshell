@@ -1,0 +1,15 @@
+{
+ "vim": {
+  "version": "9.1.0000",
+  "source": "https://github.com/vim/vim",
+  "lines_in_src": 525068,
+  "classic_mac_port": "REMOVED. os_mac.c existed up to vim 7.x; 9.1 ships only os_mac.h, os_mac_conv.c and os_macosx.m (Cocoa). There is no Classic base to build on.",
+  "licence": "Vim licence (charityware), see vim-LICENSE.txt"
+ },
+ "nano": {
+  "source": "https://savannah.gnu.org/projects/nano (fetched from a GitHub mirror; savannah is not reachable from the build sandbox)",
+  "lines_in_src": 24052,
+  "requires": "curses.h / ncurses.h -- nano does not draw the screen itself",
+  "licence": "GPL-3.0, see nano-COPYING.txt"
+ }
+}

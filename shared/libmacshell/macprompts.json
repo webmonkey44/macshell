@@ -1,0 +1,32 @@
+{
+  "_comment": "Shell prompt styles, read on demand by macshell's `prompt` command.",
+
+  "_format": "One style per line so the reader can scan with fgets instead of loading the file. Keys: name, ps1, note.",
+
+  "_values_are_verbatim": "The text between the quotes is taken EXACTLY as written -- nothing is unescaped. So \\u here means the shell's \\u (the user name), not a JSON unicode escape. That is why these lines are scanned rather than parsed, the same way macmodels.json is. Avoid a literal double-quote inside a value; there is no way to escape one.",
+
+  "_ps1_escapes": "\\w folder, \\W its last part, \\u user, \\h machine, \\$ a literal $, \\n newline, \\e escape (so \\e[32m is green).",
+
+  "_scope": "These set the PROMPT only. The WINDOW black/white polarity is a separate setting, $SCREEN, because the two are different things and confusing them was a source of bugs. See macshellrc.",
+
+  "_colour": "Colour is ordinary ANSI and is dropped on a machine with no Color QuickDraw, so a colour prompt still reads correctly on a Macintosh Plus.",
+
+  "_extend": "Add a line in the same shape. No rebuild needed -- the file is read at run time, and `prompt` will list your addition.",
+
+  "prompts": [
+    {"name":"sh",        "ps1":"$ ",                                        "note":"the original Bourne shell"},
+    {"name":"path",      "ps1":"\w $ ",                                     "note":"full path (this shell's default)"},
+    {"name":"short",     "ps1":"\W $ ",                                     "note":"just the folder name"},
+    {"name":"bash",      "ps1":"\u@\h:\w\$ ",                               "note":"bash on Debian and Ubuntu"},
+    {"name":"bashcolor", "ps1":"\e[32m\u@\h\e[0m:\e[34m\w\e[0m\$ ",         "note":"the same, in colour"},
+    {"name":"redhat",    "ps1":"[\u@\h \W]\$ ",                             "note":"Red Hat, Fedora and CentOS"},
+    {"name":"zsh",       "ps1":"\h% ",                                     "note":"zsh and tcsh"},
+    {"name":"root",      "ps1":"\e[31m\u@\h\e[0m:\w# ",                     "note":"the root prompt, red"},
+    {"name":"wob",       "ps1":"\e[37m\e[40m\w $ \e[0m",                    "note":"white-on-black PROMPT (the window is $SCREEN)"},
+    {"name":"bow",       "ps1":"\e[30m\e[47m\w $ \e[0m",                    "note":"black-on-white PROMPT (the window is $SCREEN)"},
+    {"name":"arrow",     "ps1":"\w \e[36m>\e[0m ",                          "note":"a cyan arrow"},
+    {"name":"twoline",   "ps1":"\e[34m\u@\h\e[0m \w\n\$ ",                  "note":"path on its own line"},
+    {"name":"time",      "ps1":"\h:\W \$ ",                                 "note":"machine and folder, terse"},
+    {"name":"bare",      "ps1":"> ",                                        "note":"no information at all"}
+  ]
+}

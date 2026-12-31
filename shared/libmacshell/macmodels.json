@@ -1,0 +1,434 @@
+{
+ "_comment": "Macintosh hardware identification, read on demand by macshell.",
+ "_format": "One machine per line so the reader can scan without loading the file. Keys: id (gestaltMachineType), name, cpu, bus MHz, intro year, rom.",
+ "_extend": "Add a line in the same shape. No rebuild needed -- the file is read at run time.",
+ "cpu": [
+  {
+   "id": 0,
+   "name": "MC68000"
+  },
+  {
+   "id": 1,
+   "name": "MC68010"
+  },
+  {
+   "id": 2,
+   "name": "MC68020"
+  },
+  {
+   "id": 3,
+   "name": "MC68030"
+  },
+  {
+   "id": 4,
+   "name": "MC68040"
+  },
+  {
+   "id": 257,
+   "name": "PowerPC 601"
+  },
+  {
+   "id": 259,
+   "name": "PowerPC 603"
+  },
+  {
+   "id": 260,
+   "name": "PowerPC 604"
+  },
+  {
+   "id": 262,
+   "name": "PowerPC 603e"
+  },
+  {
+   "id": 263,
+   "name": "PowerPC 603ev"
+  },
+  {
+   "id": 264,
+   "name": "PowerPC 750 (G3)"
+  },
+  {
+   "id": 265,
+   "name": "PowerPC 604e"
+  },
+  {
+   "id": 266,
+   "name": "PowerPC 604ev"
+  },
+  {
+   "id": 268,
+   "name": "PowerPC G4"
+  }
+ ],
+ "machine": [
+  {
+   "id": 1,
+   "name": "Macintosh 128K",
+   "cpu": "MC68000",
+   "mhz": 8,
+   "year": 1984,
+   "rom": "64K"
+  },
+  {
+   "id": 2,
+   "name": "Macintosh 512K",
+   "cpu": "MC68000",
+   "mhz": 8,
+   "year": 1984,
+   "rom": "64K"
+  },
+  {
+   "id": 3,
+   "name": "Macintosh Plus",
+   "cpu": "MC68000",
+   "mhz": 8,
+   "year": 1986,
+   "rom": "128K"
+  },
+  {
+   "id": 4,
+   "name": "Macintosh SE",
+   "cpu": "MC68000",
+   "mhz": 8,
+   "year": 1987,
+   "rom": "256K"
+  },
+  {
+   "id": 5,
+   "name": "Macintosh II",
+   "cpu": "MC68020",
+   "mhz": 16,
+   "year": 1987,
+   "rom": "256K"
+  },
+  {
+   "id": 6,
+   "name": "Macintosh IIx",
+   "cpu": "MC68030",
+   "mhz": 16,
+   "year": 1988,
+   "rom": "256K"
+  },
+  {
+   "id": 7,
+   "name": "Macintosh IIcx",
+   "cpu": "MC68030",
+   "mhz": 16,
+   "year": 1989,
+   "rom": "256K"
+  },
+  {
+   "id": 8,
+   "name": "Macintosh SE/30",
+   "cpu": "MC68030",
+   "mhz": 16,
+   "year": 1989,
+   "rom": "256K"
+  },
+  {
+   "id": 9,
+   "name": "Macintosh Portable",
+   "cpu": "MC68000",
+   "mhz": 16,
+   "year": 1989,
+   "rom": "256K"
+  },
+  {
+   "id": 10,
+   "name": "Macintosh IIci",
+   "cpu": "MC68030",
+   "mhz": 25,
+   "year": 1989,
+   "rom": "512K"
+  },
+  {
+   "id": 11,
+   "name": "Macintosh IIfx",
+   "cpu": "MC68030",
+   "mhz": 40,
+   "year": 1990,
+   "rom": "512K"
+  },
+  {
+   "id": 15,
+   "name": "Macintosh Classic",
+   "cpu": "MC68000",
+   "mhz": 8,
+   "year": 1990,
+   "rom": "512K"
+  },
+  {
+   "id": 16,
+   "name": "Macintosh IIsi",
+   "cpu": "MC68030",
+   "mhz": 20,
+   "year": 1990,
+   "rom": "512K"
+  },
+  {
+   "id": 17,
+   "name": "Macintosh LC",
+   "cpu": "MC68020",
+   "mhz": 16,
+   "year": 1990,
+   "rom": "512K"
+  },
+  {
+   "id": 18,
+   "name": "Macintosh Quadra 900",
+   "cpu": "MC68040",
+   "mhz": 25,
+   "year": 1991,
+   "rom": "1M"
+  },
+  {
+   "id": 19,
+   "name": "Macintosh PowerBook 170",
+   "cpu": "MC68030",
+   "mhz": 25,
+   "year": 1991,
+   "rom": "1M"
+  },
+  {
+   "id": 20,
+   "name": "Macintosh Quadra 700",
+   "cpu": "MC68040",
+   "mhz": 25,
+   "year": 1991,
+   "rom": "1M"
+  },
+  {
+   "id": 21,
+   "name": "Macintosh Classic II",
+   "cpu": "MC68030",
+   "mhz": 16,
+   "year": 1991,
+   "rom": "512K"
+  },
+  {
+   "id": 22,
+   "name": "Macintosh PowerBook 100",
+   "cpu": "MC68000",
+   "mhz": 16,
+   "year": 1991,
+   "rom": "512K"
+  },
+  {
+   "id": 23,
+   "name": "Macintosh PowerBook 140",
+   "cpu": "MC68030",
+   "mhz": 16,
+   "year": 1991,
+   "rom": "1M"
+  },
+  {
+   "id": 24,
+   "name": "Macintosh Quadra 950",
+   "cpu": "MC68040",
+   "mhz": 33,
+   "year": 1992,
+   "rom": "1M"
+  },
+  {
+   "id": 27,
+   "name": "Macintosh LC III",
+   "cpu": "MC68030",
+   "mhz": 25,
+   "year": 1993,
+   "rom": "1M"
+  },
+  {
+   "id": 30,
+   "name": "Macintosh Centris 650",
+   "cpu": "MC68040",
+   "mhz": 25,
+   "year": 1993,
+   "rom": "1M"
+  },
+  {
+   "id": 35,
+   "name": "Macintosh LC II",
+   "cpu": "MC68030",
+   "mhz": 16,
+   "year": 1992,
+   "rom": "512K"
+  },
+  {
+   "id": 36,
+   "name": "Macintosh Quadra 800",
+   "cpu": "MC68040",
+   "mhz": 33,
+   "year": 1993,
+   "rom": "1M"
+  },
+  {
+   "id": 37,
+   "name": "Macintosh Quadra 650",
+   "cpu": "MC68040",
+   "mhz": 33,
+   "year": 1993,
+   "rom": "1M"
+  },
+  {
+   "id": 44,
+   "name": "Macintosh Centris 610",
+   "cpu": "MC68040",
+   "mhz": 20,
+   "year": 1993,
+   "rom": "1M"
+  },
+  {
+   "id": 45,
+   "name": "Macintosh Quadra 610",
+   "cpu": "MC68040",
+   "mhz": 25,
+   "year": 1993,
+   "rom": "1M"
+  },
+  {
+   "id": 52,
+   "name": "Macintosh PowerBook 180",
+   "cpu": "MC68030",
+   "mhz": 33,
+   "year": 1992,
+   "rom": "1M"
+  },
+  {
+   "id": 53,
+   "name": "Macintosh PowerBook 160",
+   "cpu": "MC68030",
+   "mhz": 25,
+   "year": 1992,
+   "rom": "1M"
+  },
+  {
+   "id": 67,
+   "name": "Power Macintosh 6100/60",
+   "cpu": "PowerPC 601",
+   "mhz": 60,
+   "year": 1994,
+   "rom": "4M"
+  },
+  {
+   "id": 68,
+   "name": "Power Macintosh 7100/66",
+   "cpu": "PowerPC 601",
+   "mhz": 66,
+   "year": 1994,
+   "rom": "4M"
+  },
+  {
+   "id": 69,
+   "name": "Power Macintosh 8100/80",
+   "cpu": "PowerPC 601",
+   "mhz": 80,
+   "year": 1994,
+   "rom": "4M"
+  },
+  {
+   "id": 75,
+   "name": "Macintosh Quadra 630",
+   "cpu": "MC68040",
+   "mhz": 33,
+   "year": 1994,
+   "rom": "1M"
+  },
+  {
+   "id": 77,
+   "name": "Macintosh LC 580",
+   "cpu": "MC68040",
+   "mhz": 33,
+   "year": 1995,
+   "rom": "1M"
+  },
+  {
+   "id": 94,
+   "name": "Power Macintosh 7200",
+   "cpu": "PowerPC 601",
+   "mhz": 90,
+   "year": 1995,
+   "rom": "4M"
+  },
+  {
+   "id": 108,
+   "name": "Power Macintosh 7500",
+   "cpu": "PowerPC 601",
+   "mhz": 100,
+   "year": 1995,
+   "rom": "4M"
+  },
+  {
+   "id": 109,
+   "name": "Power Macintosh 8500",
+   "cpu": "PowerPC 604",
+   "mhz": 120,
+   "year": 1995,
+   "rom": "4M"
+  },
+  {
+   "id": 111,
+   "name": "Power Macintosh 9500",
+   "cpu": "PowerPC 604",
+   "mhz": 132,
+   "year": 1995,
+   "rom": "4M"
+  },
+  {
+   "id": 112,
+   "name": "Power Macintosh 7600",
+   "cpu": "PowerPC 604e",
+   "mhz": 200,
+   "year": 1996,
+   "rom": "4M"
+  },
+  {
+   "id": 122,
+   "name": "Power Macintosh 8600",
+   "cpu": "PowerPC 604e",
+   "mhz": 200,
+   "year": 1997,
+   "rom": "4M"
+  },
+  {
+   "id": 123,
+   "name": "Power Macintosh 9600",
+   "cpu": "PowerPC 604e",
+   "mhz": 233,
+   "year": 1997,
+   "rom": "4M"
+  },
+  {
+   "id": 406,
+   "name": "Power Macintosh G3 (Beige)",
+   "cpu": "PowerPC 750",
+   "mhz": 266,
+   "year": 1997,
+   "rom": "4M"
+  },
+  {
+   "id": 510,
+   "name": "Power Macintosh G3 (Blue & White)",
+   "cpu": "PowerPC 750",
+   "mhz": 350,
+   "year": 1999,
+   "rom": "NewWorld"
+  },
+  {
+   "id": 512,
+   "name": "Power Macintosh G4 (PCI)",
+   "cpu": "PowerPC 7400",
+   "mhz": 400,
+   "year": 1999,
+   "rom": "NewWorld"
+  },
+  {
+   "id": 406000,
+   "name": "iMac",
+   "cpu": "PowerPC 750",
+   "mhz": 233,
+   "year": 1998,
+   "rom": "NewWorld"
+  }
+ ],
+ "_cpu_ids": "Values of gestaltNativeCPUtype, in DECIMAL. Taken from Gestalt.h: 68000 is 0 (not 1), and 265 (0x0109) is a 604e (not a 7400). Both halves of this table were previously shifted, which named every 68k machine a generation too low and called a 7600's 604e a G4."
+}
