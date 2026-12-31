@@ -20,9 +20,13 @@ Evening, 2026-12-31 (real use on a Power Mac 7600 at 192.168.55.157):
   into an HFS disk image (names from the MacBinary headers).
   tools/macpush.sh retries when the server is still closing.
 - MacShell Server can be swapped over SSH: push to a new folder, open
-  it, `sshd stop` the old one (the new one takes the port within
-  15 s), `sshd startup off; sshd startup on`, delete the old folder.
-  Check each step before the next.
+  it, `sshd stop` the old one, `sshd startup off; sshd startup on`,
+  delete the old folder. Check each step before the next. On Open
+  Transport both servers listen on port 22 at once and the old one
+  keeps getting the connections, so `ps` first: the `*` marks the
+  server of this session, and `sshd stop` must land on the old one.
+  Or `kill PID` the old one from the new one (both HL-aware, 2027-01-01
+  and later).
 - Known: `df` prints only dashes on the Mac. No pipes yet. find has
   only -name and -type.
 - Rust on Retro68 now lives in github.com/webmonkey44/Retro68 (branch
@@ -1600,4 +1604,42 @@ length-counted buffer of its own, so neither had this bug.
   (HGetFInfo), sshd startup (says use Set Startup on 6).
 - MacTCP only for the network: OT keeps .IPP, so one API is enough.
 - Not yet run on a real System 6 machine.
-- Test VM .32 runs /untitled/srv8. Real Mac .157 (off) still has server4.
+- Test VM .32 runs /untitled/srv10. Real Mac .157 (off) still has server4.
+
+## Fixed 2027-01-01: server dies after a long CPU hog
+
+After a long non-yielding app (C Raytracer busy-waits on Button() when
+done), the next connection got no data and timed out; after the close,
+the passive open on the same stream failed at once with -23010
+(connectionTerminated) and was retried forever: "connection refused"
+for good, and a Finder Restart then hung waiting for the server.
+Seen on srv9 (log 3881582769..2897), fixed in srv10 (log 3881584890:
+"network: listen failed (-23010), new stream", next login fine).
+
+sshnet_mactcp.c now:
+- closes with an async TCPClose (5 s cap), then TCPAbort, and never
+  reuses gSend while the driver holds it;
+- on a failed passive open, or a stream that is not in listen state
+  (checked every 30 s), drops the stream (TCPRelease) and makes a new
+  one, with a log line;
+sshd.c sends no binary DISCONNECT before the version lines and logs
+"closing connection" before the close.
+
+A hog still starves the server while it runs (cooperative MacOS);
+that is not ours to fix.
+
+## Fixed 2027-01-01: `kill` from the SSH server or the native shell
+
+Both apps are now high-level-event aware (shared/libmacshell/macae.c:
+'oapp' ok, 'odoc'/'pdoc' refused, 'quit' ends the main loop; the server
+logs "quit Apple event" and stops sshd). AESend works from them, and
+Shut Down / Restart quit them cleanly. kill prints the AESend error
+number when it fails. Tested on the OS 9 VM: SimpleText and a second
+server quit on `kill`.
+
+## Fixed 2027-01-01: text tools on CR files
+
+grep, sort, uniq, nl, diff, comm, man, scripts and rc files read lines
+with fgets(), which split only at LF: a Mac (CR) file was one line, so
+`grep -c "^x"` counted 1. shellfs.h shfs_fgets() ends a line at CR, LF
+or CRLF and is used everywhere instead.

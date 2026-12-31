@@ -246,7 +246,7 @@ static int prompts_each(void (*fn)(const char *name, const char *ps1,
     int seen = 0;
 
     if (!fp) return 0;
-    while (fgets(line, (int)sizeof(line), fp)) {
+    while (shfs_fgets(line, (int)sizeof(line), fp)) {
         /* The header keys all begin with an underscore and carry no
          * "name", so they are skipped without special-casing them. */
         if (!pf_field(line, "name", name, (int)sizeof(name))) continue;
@@ -964,7 +964,7 @@ static int grep_file(const char *pat, const char *name, const char *flags, int s
     sh_resolve(name, path, sizeof(path));
     fp = shfs_fopen(path, "rb");
     if (!fp) return -1;
-    while (fgets(gXfer, XFER, fp)) {
+    while (shfs_fgets(gXfer, XFER, fp)) {
         size_t l = strlen(gXfer);
         int m;
         while (l && (gXfer[l-1]=='\n'||gXfer[l-1]=='\r')) gXfer[--l]='\0';

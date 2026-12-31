@@ -155,7 +155,7 @@ static int load(Script *s, const char *path) {
     fp = shfs_fopen(path, "r");
     if (!fp) return -1;
 
-    while (s->count < SCRIPT_LINES && fgets(line, sizeof(line), fp)) {
+    while (s->count < SCRIPT_LINES && shfs_fgets(line, sizeof(line), fp)) {
         int n;
         char *dst;
         char *p = line;

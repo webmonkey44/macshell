@@ -75,7 +75,7 @@ static int load_lines(const char *cmd, const char *name) {
     gNLines = 0;
     gPoolMark = shpool_mark();
     if (!fp) return -1;
-    while (fgets(buf, sizeof(buf), fp)) {
+    while (shfs_fgets(buf, sizeof(buf), fp)) {
         int n;
         char *dst;
         chomp(buf);
@@ -156,7 +156,7 @@ int tu_sed(int argc, char **argv) {
         char line[TU_LINE];
         long lineNo = 0;
         if (!fp) return 1;
-        while (fgets(line, sizeof(line), fp)) {
+        while (shfs_fgets(line, sizeof(line), fp)) {
             int deleted = 0, printIt = !quiet;
             chomp(line);
             lineNo++;
@@ -266,7 +266,7 @@ int tu_uniq(int argc, char **argv) {
     if (!fp) return 1;
 
     prev[0] = '\0';
-    while (fgets(cur, sizeof(cur), fp)) {
+    while (shfs_fgets(cur, sizeof(cur), fp)) {
         chomp(cur);
         if (havePrev && strcmp(cur, prev) == 0) { count++; continue; }
         if (havePrev) {
@@ -310,7 +310,7 @@ int tu_cut(int argc, char **argv) {
     fp = open_arg("cut", argv[first]);
     if (!fp) return 1;
 
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         char out[TU_LINE];
         int w = 0;
         chomp(line);
@@ -391,7 +391,7 @@ int tu_tr(int argc, char **argv) {
 
     fp = open_arg("tr", fileArg);
     if (!fp) return 1;
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         char out[TU_LINE];
         int w = 0, i;
         char last = '\0';
@@ -427,7 +427,7 @@ int tu_nl(int argc, char **argv) {
     if (argc < 2) { tu_out("usage: nl FILE"); return 2; }
     fp = open_arg("nl", argv[1]);
     if (!fp) return 1;
-    while (fgets(line, sizeof(line), fp)) { chomp(line); tu_outf("%6ld\t%s\n", ++n, line); }
+    while (shfs_fgets(line, sizeof(line), fp)) { chomp(line); tu_outf("%6ld\t%s\n", ++n, line); }
     fclose(fp);
     return 0;
 }
@@ -439,7 +439,7 @@ int tu_rev(int argc, char **argv) {
     if (argc < 2) { tu_out("usage: rev FILE"); return 2; }
     fp = open_arg("rev", argv[1]);
     if (!fp) return 1;
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         chomp(line);
         n = (int)strlen(line);
         for (i = 0; i < n; i++) out[i] = line[n - 1 - i];
@@ -471,7 +471,7 @@ int tu_tee(int argc, char **argv) {
     sh_resolve(argv[2], path, sizeof(path));
     out = shfs_fopen(path, "w");
     if (!out) { fclose(in); tu_outf("tee: %s: cannot write\n", argv[2]); return 1; }
-    while (fgets(line, sizeof(line), in)) {
+    while (shfs_fgets(line, sizeof(line), in)) {
         fputs(line, out);
         chomp(line);
         tu_out(line);
@@ -493,7 +493,7 @@ int tu_fold(int argc, char **argv) {
     if (first >= argc) { tu_out("usage: fold [-w N] FILE"); return 2; }
     fp = open_arg("fold", argv[first]);
     if (!fp) return 1;
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         int n, pos = 0;
         chomp(line);
         n = (int)strlen(line);
@@ -518,8 +518,8 @@ int tu_paste(int argc, char **argv) {
     a = open_arg("paste", argv[1]); if (!a) return 1;
     b = open_arg("paste", argv[2]); if (!b) { fclose(a); return 1; }
     for (;;) {
-        char *ra = fgets(la, sizeof(la), a);
-        char *rb = fgets(lb, sizeof(lb), b);
+        char *ra = shfs_fgets(la, sizeof(la), a);
+        char *rb = shfs_fgets(lb, sizeof(lb), b);
         if (!ra && !rb) break;
         if (ra) chomp(la); else la[0] = '\0';
         if (rb) chomp(lb); else lb[0] = '\0';
@@ -578,18 +578,18 @@ int tu_comm(int argc, char **argv) {
     if (argc < 3) { tu_out("usage: comm FILE1 FILE2  (both sorted)"); return 2; }
     a = open_arg("comm", argv[1]); if (!a) return 1;
     b = open_arg("comm", argv[2]); if (!b) { fclose(a); return 1; }
-    ha = fgets(la, sizeof(la), a) != NULL; if (ha) chomp(la);
-    hb = fgets(lb, sizeof(lb), b) != NULL; if (hb) chomp(lb);
+    ha = shfs_fgets(la, sizeof(la), a) != NULL; if (ha) chomp(la);
+    hb = shfs_fgets(lb, sizeof(lb), b) != NULL; if (hb) chomp(lb);
     while (ha || hb) {
         int c;
         if (ha && !hb) c = -1;
         else if (!ha && hb) c = 1;
         else c = strcmp(la, lb);
-        if (c < 0)      { tu_outf("%s\n", la);      ha = fgets(la, sizeof(la), a) != NULL; if (ha) chomp(la); }
-        else if (c > 0) { tu_outf("\t%s\n", lb);    hb = fgets(lb, sizeof(lb), b) != NULL; if (hb) chomp(lb); }
+        if (c < 0)      { tu_outf("%s\n", la);      ha = shfs_fgets(la, sizeof(la), a) != NULL; if (ha) chomp(la); }
+        else if (c > 0) { tu_outf("\t%s\n", lb);    hb = shfs_fgets(lb, sizeof(lb), b) != NULL; if (hb) chomp(lb); }
         else            { tu_outf("\t\t%s\n", la);
-                          ha = fgets(la, sizeof(la), a) != NULL; if (ha) chomp(la);
-                          hb = fgets(lb, sizeof(lb), b) != NULL; if (hb) chomp(lb); }
+                          ha = shfs_fgets(la, sizeof(la), a) != NULL; if (ha) chomp(la);
+                          hb = shfs_fgets(lb, sizeof(lb), b) != NULL; if (hb) chomp(lb); }
     }
     fclose(a); fclose(b);
     return 0;

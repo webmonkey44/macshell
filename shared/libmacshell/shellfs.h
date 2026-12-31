@@ -139,6 +139,29 @@ int  shfs_touch(const char *path);
  * failure. */
 FILE *shfs_fopen(const char *path, const char *mode);
 
+/* fgets() that also ends a line at a bare CR. Mac text files (SimpleText,
+ * the SSH log) end lines with CR, Unix ones with LF, DOS ones with CRLF;
+ * plain fgets() saw a CR file as one long line. The line comes back
+ * ending in '\n' whatever ended it, as fgets() would give it. */
+static inline char *shfs_fgets(char *buf, int cap, FILE *fp)
+{
+    int n = 0, c;
+
+    if (cap < 2) return NULL;
+    while (n < cap - 1 && (c = getc(fp)) != EOF) {
+        if (c == '\r') {
+            int d = getc(fp);
+            if (d != '\n' && d != EOF) ungetc(d, fp);
+            c = '\n';
+        }
+        buf[n++] = (char)c;
+        if (c == '\n') break;
+    }
+    if (n == 0) return NULL;
+    buf[n] = '\0';
+    return buf;
+}
+
 /* ---- resource forks -------------------------------------------------
  *
  * A Macintosh file has two forks. stdio opens the DATA fork, which is

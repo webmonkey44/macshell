@@ -303,7 +303,7 @@ int shrc_set_export(const char *name, const char *value) {
 
     src = shfs_fopen(rc, "r");
     if (src) {
-        while (fgets(line, (int)sizeof(line), src)) {
+        while (shfs_fgets(line, (int)sizeof(line), src)) {
             if (!replaced && strncmp(line, prefix, (size_t)n) == 0) {
                 write_export(dst, name, value);
                 replaced = 1;

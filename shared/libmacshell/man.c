@@ -88,7 +88,7 @@ static void man_resolve(const char *name, char *out, int cap) {
     strncpy(out, name, (size_t)cap - 1);
     out[cap - 1] = '\0';
     if (!fp) return;
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         if (strstr(line, "\"aliases\"")) { inAliases = 1; continue; }
         if (!inAliases) continue;
         {   /* same rule for the end of the alias object */
@@ -128,7 +128,7 @@ static int man_list(void) {
     }
     sh_out("Manual pages:");
     name[0] = summary[0] = '\0';
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         if (json_field(line, "name", name, sizeof(name))) continue;
         if (json_field(line, "summary", summary, sizeof(summary))) {
             if (name[0]) {
@@ -159,7 +159,7 @@ int cmd_man(int argc, char **argv) {
         return 1;
     }
 
-    while (fgets(line, sizeof(line), fp)) {
+    while (shfs_fgets(line, sizeof(line), fp)) {
         if (!inPage) {
             if (json_field(line, "name", name, sizeof(name)) &&
                 strcmp(name, want) == 0)
