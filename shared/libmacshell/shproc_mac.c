@@ -10,6 +10,7 @@
 #include <MacMemory.h>   /* BlockMove */
 
 #include <string.h>
+#include <stdio.h>
 
 #include "shproc.h"
 #include "procfs.h"
@@ -143,7 +144,14 @@ int shproc_quit(long pid, char *err, int errCap) {
 
     if (e == noErr) return 0;
     if (e == procNotFound) why = "no such process";
-    else                   why = "the application would not accept a quit request";
+    else {
+        /* Keep the error number: "would not accept" covers several
+         * different failures (-903 the sender is not aware, -1712
+         * timeout, -609 connection gone). */
+        static char buf[64];
+        snprintf(buf, sizeof buf, "quit request failed (error %d)", (int)e);
+        why = buf;
+    }
 
 fail:
     if (err && errCap > 0) {

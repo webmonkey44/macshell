@@ -3,7 +3,8 @@
  * shell behind it, nothing else.
  *
  * On the Mac it is a background-only application. It stops when told
- * "sshd stop" over SSH, or at Shut Down / Restart. Put an alias in
+ * "sshd stop" over SSH, or on a 'quit' Apple event (Shut Down, Restart,
+ * `kill` from another shell). Put an alias in
  * Startup Items to have it always running.
  *
  * On Unix it is the test build: the same server and shell, log lines
@@ -55,6 +56,7 @@ static void clear_screen(void)
 #include <TextEdit.h>
 #include <Dialogs.h>
 #include <OSUtils.h>
+#include "macae.h"
 
 void sshd_app_yield(void)
 {
@@ -86,10 +88,17 @@ int main(void)
         }
     }
     if (!sshd_shell_running()) return 1;    /* the log says why */
+    mac_ae_init();
     for (;;) {
-        WaitNextEvent(everyEvent, &e, sshd_connected() ? 1 : 6, NULL);
+        if (WaitNextEvent(everyEvent, &e, sshd_connected() ? 1 : 6, NULL) &&
+            e.what == kHighLevelEvent)
+            mac_ae_event(&e);
         sshd_shell_poll();
         if (!sshd_shell_running()) break;
+        if (mac_ae_quit_requested()) {
+            sshd_app_log("quit Apple event");
+            break;
+        }
     }
     sshd_stop();
     return 0;

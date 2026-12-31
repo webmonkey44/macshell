@@ -28,19 +28,12 @@ resource 'SIZE' (-1) {
     dontGetFrontClicks,
     ignoreChildDiedEvents,
     is32BitCompatible,
-    /* NOT high-level-event aware, deliberately, and it is worth saying
-     * why since passing a document to another application sounds like
-     * it would need this.
-     *
-     * It does not. Documents are handed to the Process Manager as
-     * LAUNCH PARAMETERS, which it delivers to the launched program --
-     * our own awareness never enters into it. And claiming the bit
-     * would be a lie with consequences: an application that declares
-     * itself high-level-event aware is expected to answer 'oapp',
-     * 'odoc', 'pdoc' and 'quit', and neither frontend installs a
-     * handler for any of them. Ignoring 'quit' means the Finder cannot
-     * shut the machine down cleanly. */
-    notHighLevelEventAware,
+    /* High-level-event aware: macae.c answers 'oapp', 'odoc', 'pdoc'
+     * and 'quit', so the Finder can shut the machine down cleanly, and
+     * `kill` can send 'quit' (AESend refuses senders that are not
+     * aware). Documents for launched programs still go in as launch
+     * parameters, which never needed this. */
+    isHighLevelEventAware,
     onlyLocalHLEvents,
     notStationeryAware,
     dontUseTextEditServices,

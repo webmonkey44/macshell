@@ -1,8 +1,11 @@
 #include "Retro68APPL.r"
 
-/* Background only: no menu bar, no window, never in front. Not
- * high-level-event aware, so at Shut Down the system simply ends it.
- * Memory: the shell (as MacShell) plus about 60K for the server. */
+/* Background only: no menu bar, no window, never in front.
+ * High-level-event aware: it answers the required Apple events
+ * (macae.c), so Shut Down stops sshd cleanly through 'quit', and the
+ * shell's `kill` can send 'quit' (AESend refuses senders that are not
+ * aware). Memory: the shell (as MacShell) plus about 60K for the
+ * server. */
 resource 'SIZE' (-1) {
     reserved,
     ignoreSuspendResumeEvents,
@@ -13,7 +16,7 @@ resource 'SIZE' (-1) {
     dontGetFrontClicks,
     ignoreChildDiedEvents,
     is32BitCompatible,
-    notHighLevelEventAware,
+    isHighLevelEventAware,
     onlyLocalHLEvents,
     notStationeryAware,
     dontUseTextEditServices,

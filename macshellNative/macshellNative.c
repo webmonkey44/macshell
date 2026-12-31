@@ -54,6 +54,7 @@
 #include "shell.h"
 #include "debuglog.h"
 #include "boottrace.h"
+#include "macae.h"
 
 /* The Control Manager constants are not all exposed by the Universal
  * Interfaces in this configuration; same fallbacks the games use. */
@@ -768,6 +769,10 @@ static void DoMenu(long sel) {
  * nested read loop can tell when a line is ready. */
 static int HandleEvent(EventRecord *ev, int forRead) {
     switch (ev->what) {
+    case kHighLevelEvent:
+        mac_ae_event(ev);
+        if (mac_ae_quit_requested()) gQuit = 1;   /* Shut Down, `kill` */
+        break;
     case mouseDown: {
         WindowPtr w;
         short part = FindWindow(ev->where, &w);
@@ -937,6 +942,7 @@ int main(void) {
     TEInit();
     InitDialogs(NULL);
     InitCursor();
+    mac_ae_init();
 
     /* Start at the largest profile that fits, rather than a fixed
      * rectangle that is too big for a Plus and too small for anything

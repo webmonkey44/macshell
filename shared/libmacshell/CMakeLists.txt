@@ -35,6 +35,8 @@ add_library(macshell_core STATIC
     # config file, and macshellfs is deliberately minimal so nano
     # can link it without dragging the shell in.
     shlaunch_mac.c
+    # The required Apple events, for both applications (see macae.h).
+    macae.c
     shrc.c
     shalias.c
     fastfetch.c
