@@ -46,6 +46,9 @@ static OSErr control(TCPiopb *pb, short code, int async)
     return async ? PBControlAsync((ParmBlkPtr)pb) : PBControlSync((ParmBlkPtr)pb);
 }
 
+static int new_stream(void);
+static int wait_done(TCPiopb *pb, int ticks);
+
 static void listen_again(void)
 {
     memset(&gOpen, 0, sizeof gOpen);
@@ -54,15 +57,13 @@ static void listen_again(void)
     control(&gOpen, TCPPassiveOpen, 1);
 }
 
-int net_listen(unsigned short port)
+/* The receive buffer is kept and reused: after a TCPRelease MacTCP
+ * gives it back. */
+static int make_stream(void)
 {
     TCPiopb pb;
     OSErr e;
 
-    e = OpenDriver("\p.IPP", &gRef);
-    if (e) { snprintf(gErr, sizeof gErr, "MacTCP is not installed (%d)", e); return -1; }
-    gRcvBuf = NewPtr(RCVBUF);
-    if (!gRcvBuf) { snprintf(gErr, sizeof gErr, "out of memory"); return -1; }
     memset(&pb, 0, sizeof pb);
     pb.csParam.create.rcvBuff = gRcvBuf;
     pb.csParam.create.rcvBuffLen = RCVBUF;
@@ -70,11 +71,25 @@ int net_listen(unsigned short port)
     e = control(&pb, TCPCreate, 0);
     if (e) {
         snprintf(gErr, sizeof gErr, "cannot make a TCP stream (%d)", e);
+        return -1;
+    }
+    gStream = pb.tcpStream;
+    return 0;
+}
+
+int net_listen(unsigned short port)
+{
+    OSErr e;
+
+    e = OpenDriver("\p.IPP", &gRef);
+    if (e) { snprintf(gErr, sizeof gErr, "MacTCP is not installed (%d)", e); return -1; }
+    gRcvBuf = NewPtr(RCVBUF);
+    if (!gRcvBuf) { snprintf(gErr, sizeof gErr, "out of memory"); return -1; }
+    if (make_stream()) {
         DisposePtr(gRcvBuf);
         gRcvBuf = NULL;
         return -1;
     }
-    gStream = pb.tcpStream;
     gPort = port;
     listen_again();
     return 0;
@@ -82,9 +97,41 @@ int net_listen(unsigned short port)
 
 int net_accept(void)
 {
+    static unsigned long nextCheck;
+
     if (gConnected) return 1;
-    if (!gStream || gOpen.ioResult > 0) return 0;     /* still waiting */
-    if (gOpen.ioResult != noErr) {                     /* failed: wait again */
+    if (!gStream) return 0;
+    if (gOpen.ioResult > 0) {                          /* still waiting */
+        /* Every 30 s make sure the stream really is listening (state 2).
+         * A refused port with the open still pending was seen once. */
+        if (TickCount() >= nextCheck) {
+            TCPiopb pb;
+            nextCheck = TickCount() + 30 * 60;
+            memset(&pb, 0, sizeof pb);
+            if (control(&pb, TCPStatus, 0) == noErr &&
+                pb.csParam.status.connectionState == 2)
+                return 0;
+            {
+                char m[48];
+                snprintf(m, sizeof m, "network: not listening (state %d), new stream",
+                         (int)pb.csParam.status.connectionState);
+                sshd_app_log(m);
+            }
+            new_stream();
+            wait_done(&gOpen, 60);
+            listen_again();
+        }
+        return 0;
+    }
+    if (gOpen.ioResult != noErr) {
+        /* Log it, and start over with a fresh stream: a passive open
+         * that fails at once would otherwise be retried forever while
+         * clients get "connection refused". */
+        char m[48];
+        snprintf(m, sizeof m, "network: listen failed (%d), new stream",
+                 (int)gOpen.ioResult);
+        sshd_app_log(m);
+        new_stream();
         listen_again();
         return 0;
     }
@@ -95,7 +142,6 @@ int net_accept(void)
                  (unsigned)gOpen.csParam.open.remotePort);
     }
     gConnected = 1;
-    gSending = 0;
     return 1;
 }
 
@@ -149,21 +195,59 @@ int net_send_idle(void)
     return !gSending || gSend.ioResult <= 0;
 }
 
-void net_close_client(void)
+/* Wait (with a deadline) for an async call to finish. */
+static int wait_done(TCPiopb *pb, int ticks)
+{
+    unsigned long t = TickCount() + ticks;
+    while (pb->ioResult > 0 && TickCount() < t) SystemTask();
+    return pb->ioResult <= 0;
+}
+
+static int make_stream(void);
+
+/* Drop the stream (TCPRelease ends every call still queued on it) and
+ * make a new one. */
+static int new_stream(void)
 {
     TCPiopb pb;
-    unsigned long t;
+
+    if (gStream) {
+        memset(&pb, 0, sizeof pb);
+        control(&pb, TCPRelease, 0);
+        wait_done(&gSend, 60);
+    }
+    gStream = 0;
+    gSending = 0;
+    gConnected = 0;
+    return make_stream();
+}
+
+/*
+ * Nothing here may block. A sync TCPClose on a broken connection, or
+ * reusing gSend while the driver still holds it, hung the whole Mac.
+ * So: a graceful close with a 5 s cap, then abort, then make sure no
+ * call of ours is still queued. If one is, the stream is wedged: drop
+ * it and make a new one.
+ */
+void net_close_client(void)
+{
+    static TCPiopb cl;
+    TCPiopb pb;
 
     if (!gConnected) return;
-    for (t = TickCount() + 120; gSending && gSend.ioResult > 0 && TickCount() < t; )
-        SystemTask();
-    memset(&pb, 0, sizeof pb);
-    pb.csParam.close.validityFlags = 0xC0;             /* timeout value and action */
-    pb.csParam.close.ulpTimeoutValue = 5;
-    pb.csParam.close.ulpTimeoutAction = 1;
-    control(&pb, TCPClose, 0);
+    if (gSending) wait_done(&gSend, 120);
+    memset(&cl, 0, sizeof cl);
+    cl.csParam.close.validityFlags = 0xC0;             /* timeout value and action */
+    cl.csParam.close.ulpTimeoutValue = 5;
+    cl.csParam.close.ulpTimeoutAction = 1;             /* abort */
+    if (control(&cl, TCPClose, 1) == noErr) wait_done(&cl, 5 * 60 + 30);
     memset(&pb, 0, sizeof pb);
     control(&pb, TCPAbort, 0);
+    if ((gSending && !wait_done(&gSend, 120)) || !wait_done(&cl, 120)) {
+        sshd_app_log("network: stream stuck, making a new one");
+        if (new_stream()) return;                      /* net_accept stays 0 */
+    }
+    gSending = 0;
     listen_again();
 }
 
@@ -171,6 +255,7 @@ void net_shutdown(void)
 {
     TCPiopb pb;
     if (!gStream) return;
+    sshd_app_log("network: shutting down");
     memset(&pb, 0, sizeof pb);
     control(&pb, TCPAbort, 0);
     memset(&pb, 0, sizeof pb);

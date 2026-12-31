@@ -450,7 +450,9 @@ static void send_packet(void)
 
 static void disconnect(int reason, const char *msg)
 {
-    if (!c.dead) {
+    /* No binary packet before the version lines are swapped: the
+     * client would read it as garbage. */
+    if (!c.dead && c.version_done) {
         p_begin(MSG_DISCONNECT);
         p_u32(reason);
         p_cstr(msg);
@@ -1489,6 +1491,7 @@ static void conn_end(void)
         sshd_app_end();
     }
     for (i = 0; i < 50 && txlen && !net_send_idle(); i++) tx_flush();
+    logf_("closing connection", NULL);
     net_close_client();
     logf_("connection closed", NULL);
     crypto_wipe(&c, sizeof c);
