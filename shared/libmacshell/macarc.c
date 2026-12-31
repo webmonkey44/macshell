@@ -155,8 +155,8 @@ static void set_info(const char *path, const unsigned char *type8, unsigned flag
 {
     unsigned char fi[16];
     memcpy(fi, type8, 8);
-    fi[8] = (unsigned char)(flags >> 8);
-    fi[9] = (unsigned char)(flags & 0xFE);    /* not inited: Finder places it */
+    fi[8] = (unsigned char)((flags >> 8) & 0xFE); /* kHasBeenInited off: */
+    fi[9] = (unsigned char)(flags & 0xFE);        /* the Finder places it */
     memset(fi + 10, 0, 6);
     shfs_finfo(path, fi, 1);
 }

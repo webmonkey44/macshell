@@ -908,13 +908,15 @@ static int do_wc(int argc, char **argv) {
     for (i = first; i < argc; i++) {
         char path[SH_PATH_MAX + 1];
         FILE *fp; long lines = 0, words = 0, chars = 0;
-        int c, inWord = 0;
+        int c, prev = 0, inWord = 0;
         sh_resolve(argv[i], path, sizeof(path));
         fp = shfs_fopen(path, "rb");
         if (!fp) { err("wc", argv[i], "No such file or directory"); rc = 1; continue; }
         while ((c = fgetc(fp)) != EOF) {
             chars++;
-            if (c == '\n') lines++;
+            /* A line ends in CR (Mac), LF (Unix) or CR LF (DOS). */
+            if (c == '\r' || (c == '\n' && prev != '\r')) lines++;
+            prev = c;
             if (c == ' ' || c == '\t' || c == '\n' || c == '\r') inWord = 0;
             else if (!inWord) { inWord = 1; words++; }
         }
@@ -1060,6 +1062,33 @@ static int do_find(int argc, char **argv) {
 
 /* ---- file manipulation -------------------------------------------- */
 
+/* The resource fork and the Finder info: without them a copied
+ * application has no code and a document no type. Hosts without forks
+ * have nothing to copy; that is not an error. */
+static int copy_mac_parts(const char *from, const char *to) {
+    ShRsrc r, w;
+    unsigned char fi[16];
+    long n;
+    int rc = 0;
+    if (shfs_rsrc_open(from, &r) == 0) {
+        if (shfs_rsrc_create(to, &w) == 0) {
+            while ((n = shfs_rsrc_read(&r, gXfer, XFER)) > 0)
+                if (shfs_rsrc_write(&w, gXfer, n) != n) { rc = -1; break; }
+            if (n < 0) rc = -1;
+            shfs_rsrc_close(&w);
+        } else {
+            rc = -1;
+        }
+        shfs_rsrc_close(&r);
+    }
+    if (shfs_finfo(from, fi, 0) == 0) {
+        fi[8] &= (unsigned char)~0x01;      /* kHasBeenInited off: */
+        memset(fi + 10, 0, 6);              /* the Finder places it */
+        shfs_finfo(to, fi, 1);
+    }
+    return rc;
+}
+
 static int copy_file(const char *from, const char *to) {
     FILE *in = shfs_fopen(from, "rb"), *o;
     size_t n;
@@ -1070,7 +1099,7 @@ static int copy_file(const char *from, const char *to) {
         if (fwrite(gXfer, 1, n, o) != n) { fclose(in); fclose(o); return -1; }
     }
     fclose(in); fclose(o);
-    return 0;
+    return copy_mac_parts(from, to);
 }
 
 static int copy_tree(const char *from, const char *to) {

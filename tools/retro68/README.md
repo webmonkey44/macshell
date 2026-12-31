@@ -21,3 +21,6 @@ What it changes:
   retro_console_event_hook, which the program sets
   (shared/libcommon/consolemenu.c). Without a hook the menu still
   tracks, desk accessories get SystemClick, and Cmd-Q quits.
+- libretro open(): used fsRdWrPerm for every open, so reading a file
+  on a CD or a locked disk failed. It now opens with the permission
+  the flags ask for.

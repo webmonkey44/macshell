@@ -2,6 +2,21 @@
 
 Newest first. The long log below it is older history.
 
+Later on 2026-12-31:
+- CD: tools/make-cd-image.sh makes build/MacShell.iso (was
+  BSD-Games-All.iso): tracked data only, Read Me, Licences,
+  Documentation (tools/cd/). Released on GitHub.
+- Retro68 libretro open() used fsRdWrPerm for reads, so no file on a CD
+  could be read. Fixed in tools/retro68/bsd2mac-fixes.patch; rebuild
+  libretrocrt (see tools/retro68/README.md).
+- cp copies the resource fork and Finder info (the man page said so;
+  the code did not). wc counts CR, LF and CR LF lines. unbin takes a
+  folder as OUT. The inited Finder flag was cleared in the wrong byte
+  (macbin, macarc). shfs_fopen puts the default directory back, so
+  rm -r of a folder just written into works.
+- Known: the Unix console build asks "Play again?" after exit
+  (platform/console/console_main.c).
+
 Done, tested on Unix and on Mac OS 9.1 (QEMU), not yet on 68k:
 - SSH server (shared/libsshd): MacShell `sshd`, MacShell Server app.
   Tests: shared/libsshd/test/interop.sh (41), crypto_test.sh.
@@ -21,7 +36,8 @@ Open:
 - StuffIt 5 archives and Arsenic (method 15) are not read.
 - MacShell Server cannot replace itself over SSH; swap it from the
   Mac's console (rm, mv, open).
-- A Rust path on Retro68: see rust/ once it exists.
+- A Rust path on Retro68: ~/macdev/retro68-rust (local, not in this
+  repository yet).
 
 # CONTINUATION MANIFEST
 # ============================================================

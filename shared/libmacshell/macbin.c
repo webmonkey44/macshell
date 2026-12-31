@@ -107,6 +107,16 @@ int do_unbin(int argc, char **argv)
 
     if (argc - a == 2) {
         sh_resolve(argv[a + 1], outp, sizeof outp);
+        /* OUT may be a folder: the file goes in it, under its own name */
+        if (shfs_stat(outp, &e) == 0 && e.isDir) {
+            n = (int)strlen(outp);
+            if (n + 1 + (int)strlen(name) >= (int)sizeof outp) {
+                sh_outf("unbin: %s: name too long\n", outp);
+                fclose(f); return 1;
+            }
+            snprintf(outp + n, sizeof outp - n, "%s%s",
+                     n > 0 && outp[n - 1] == '/' ? "" : "/", name);
+        }
     } else {                                /* beside the .bin file */
         char *sl;
         snprintf(outp, sizeof outp, "%s", in);
@@ -148,7 +158,8 @@ int do_unbin(int argc, char **argv)
     memcpy(fi, h + 65, 8);                  /* type, creator */
     fi[8] = h[73];                          /* flags, high byte */
     fi[9] = h[122] >= 129 ? h[101] : 0;     /* low byte: MacBinary II on */
-    fi[9] &= (unsigned char)~0x01;          /* kHasBeenInited: let the Finder place it */
+    fi[8] &= (unsigned char)~0x01;          /* kHasBeenInited (0x0100): the Finder places it */
+    fi[9] &= (unsigned char)~0x01;          /* kIsOnDesk */
     memset(fi + 10, 0, 6);                  /* no old window position */
     shfs_finfo(outp, fi, 1);
     sh_outf("%s: %lu data + %lu resource bytes, type %.4s creator %.4s\n",

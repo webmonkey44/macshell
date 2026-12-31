@@ -96,10 +96,40 @@ interfaces); they are not part of this repository.
 
 Output goes to build/: one disk image per program under build/68k and
 build/ppc, plus build/BSD-Games-All.dsk (everything on one disk) and
-build/BSD-Games-All.iso (a CD image for emulators and real Macs).
+build/MacShell.iso (the CD, see below).
 
 Tested in Mini vMac (68k), QEMU mac99 with Mac OS 9.1 (PowerPC) and on
 a Power Macintosh 7600 with Mac OS 9.0.
+
+## CD image
+
+MacShell.iso is a hybrid HFS / ISO 9660 CD with every program for 68k
+and PowerPC. It is on the GitHub releases page; tools/make-cd-image.sh
+makes it from a build.
+
+    68k:            the applications for 68k Macs, System 6 and up
+    PPC:            the applications for Power Macs, System 7.1.2 and up
+    Data:           woods430.dat, MacShell's manual and model data
+    Documentation:  macshell-reference.pdf, nano-reference.pdf
+    Licences:       the licence texts and a list of which part has which
+    Read Me.txt     how to use the disc
+
+A Mac sees the HFS side, with resource forks, types and creators. Any
+other system sees ISO 9660. Burn it as a single-session CD-R
+(wodim -dao), or attach it as a CD in Basilisk II, SheepShaver or QEMU.
+Copy the folder for your Mac to the hard disk before you use it.
+
+The CD holds only what may be redistributed:
+
+- no Apple system software, so it does not boot;
+- only data files git tracks, so mcdonald551.dat and long751.dat never
+  get on it (the script stops if they do);
+- each licence that asks for it is on the disc: GPL-3 for nano (source
+  in this repository), BSD notices for the games, the Woods notice,
+  Monocypher, LGPL-2.1 for the StuffIt tables.
+
+The disc's Read Me and licence list are tools/cd/. Text files on the
+disc have Mac line ends (CR), so SimpleText shows them right.
 
 ## More adventures
 
@@ -124,7 +154,7 @@ collection (github.com/Quuxplusone/Advent):
 To add one, copy it under that name into campaigns/ before building
 (the disk images then carry it), or onto the Mac into the folder that
 holds Adventure. A file that does not fit on a floppy image goes on
-BSD-Games-All.dsk and the CD image.
+BSD-Games-All.dsk. The CD never carries these two.
 
 ## Layout
 

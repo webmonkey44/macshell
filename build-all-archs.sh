@@ -246,7 +246,7 @@ if [ -d "$BUILDROOT/68k" ] || [ -d "$BUILDROOT/ppc" ]; then
     # Skips itself with a message if genisoimage/mkisofs is absent.
     if command -v genisoimage >/dev/null 2>&1 || command -v mkisofs >/dev/null 2>&1; then
         hdr "CD image"
-        "$SRC/tools/make-cd-image.sh" "$BUILDROOT/BSD-Games-All.iso" || true
+        "$SRC/tools/make-cd-image.sh" "$BUILDROOT/MacShell.iso" || true
     fi
 fi
 
@@ -385,12 +385,12 @@ if [ -f "$BUILDROOT/BSD-Games-All.dsk" ]; then
     echo "  $BUILDROOT/BSD-Games-All.dsk"
     echo "  :68k:  :PPC:  :Data:"
 fi
-if [ -f "$BUILDROOT/BSD-Games-All.iso" ]; then
+if [ -f "$BUILDROOT/MacShell.iso" ]; then
     echo ""
     echo "The same, as a burnable CD (hybrid HFS/ISO 9660; also a CD image"
     echo "for Basilisk II / SheepShaver):"
-    echo "  $BUILDROOT/BSD-Games-All.iso"
-    echo "  wodim -v -dao speed=4 dev=/dev/sr0 $BUILDROOT/BSD-Games-All.iso"
+    echo "  $BUILDROOT/MacShell.iso"
+    echo "  wodim -v -dao speed=4 dev=/dev/sr0 $BUILDROOT/MacShell.iso"
 fi
 
 if [ -n "$DOCS" ]; then

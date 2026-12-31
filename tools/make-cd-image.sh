@@ -33,8 +33,8 @@
 # a convenience on top of a finished build, not part of it.
 set -e
 cd "$(dirname "$0")/.."
-OUT=${1:-build/BSD-Games-All.iso}
-VOLNAME="BSD Games"
+OUT=${1:-build/MacShell.iso}
+VOLNAME="MacShell"
 
 # genisoimage (cdrkit) and mkisofs (cdrtools) take the same options
 # for everything used here; whichever is installed will do.
@@ -58,7 +58,7 @@ fi
 # here; nothing is mounted and nothing has shared state to collide on
 # under a parallel build.
 STAGE=$(mktemp -d)
-trap 'rm -rf "$STAGE"' EXIT
+trap 'rm -rf "$STAGE" "$STAGE.map"' EXIT
 
 copied=0
 stage_arch() {
@@ -82,13 +82,50 @@ stage_arch() {
 stage_arch 68k "68k"
 stage_arch ppc "PPC"
 
+# Data: only files git tracks. The Adventure packs that may not be
+# redistributed (.gitignore) can sit in campaigns/ locally; they must
+# never reach the disc.
 mkdir -p "$STAGE/Data"
 echo "  Data:"
-for f in campaigns/*.dat shared/libmacshell/*.json; do
-    [ -f "$f" ] || continue
+for f in $(git ls-files 'campaigns/*.dat' 'shared/libmacshell/*.json'); do
     cp "$f" "$STAGE/Data/"
     echo "    $(basename "$f")"
 done
+for f in mcdonald551.dat long751.dat; do
+    if [ -e "$STAGE/Data/$f" ]; then
+        echo "error: $f may not be redistributed" >&2
+        exit 1
+    fi
+done
+
+cp "tools/cd/Read Me.txt" "$STAGE/Read Me.txt"
+
+mkdir -p "$STAGE/Licences"
+cp tools/cd/Licences/* "$STAGE/Licences/"
+cp tools/reference/editors/nano-COPYING.txt "$STAGE/Licences/GPL-3.0 (nano).txt"
+cp campaigns/woods430-COPYRIGHT.txt "$STAGE/Licences/woods430 copyright.txt"
+cp shared/libsshd/MONOCYPHER-LICENCE.md "$STAGE/Licences/Monocypher.txt"
+
+# The reference PDFs, if make-docs.py has made them.
+if ls build/*-reference.pdf >/dev/null 2>&1; then
+    mkdir -p "$STAGE/Documentation"
+    cp build/*-reference.pdf "$STAGE/Documentation/"
+fi
+
+# Documents get Mac line ends (CR), so SimpleText shows them right.
+# Both sides of a hybrid share the same bytes, so this is done here;
+# genisoimage cannot translate one side only. The data files keep LF:
+# the programs read those.
+find "$STAGE" -maxdepth 2 -name "*.txt" | while IFS= read -r f; do
+    tr '\n' '\r' < "$f" > "$f.cr" && mv "$f.cr" "$f"
+done
+
+# Types and creators by extension.
+MAP="$STAGE.map"
+cat > "$MAP" <<'MAPEOF'
+.txt  Raw  'ttxt'  'TEXT'  "Text"
+.pdf  Raw  'CARO'  'PDF '  "PDF"
+MAPEOF
 
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
@@ -103,11 +140,12 @@ rm -f "$OUT"
 #               Pressed Apple CDs carry a partition map, so this is the
 #               conventional layout, not an addition to it
 # --macbin      applications arrive as MacBinary; unwrap them
-# -hfs-type/-creator  what the raw data files become on the HFS side
+# -map         type, creator and line ends by extension (see above)
+# -hfs-type/-creator  what the other data files become on the HFS side
 # -r -J         Rock Ridge and Joliet, so the ISO side keeps real names
 #               instead of 8.3 upper case
 # -hfs-volid    the name the Mac shows on the desktop
-"$MKISO" -quiet -hfs -part --macbin \
+"$MKISO" -quiet -hfs -part --macbin -map "$MAP" \
     -hfs-type TEXT -hfs-creator ttxt \
     -r -J \
     -V "$VOLNAME" -hfs-volid "$VOLNAME" \

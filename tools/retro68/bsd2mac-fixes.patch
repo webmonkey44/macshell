@@ -154,3 +154,21 @@ index e4d7fcadf4..65e282a95d 100755
      {
          char *buf = new char[textSize];
          
+diff --git a/libretro/syscalls.c b/libretro/syscalls.c
+index 1d8ffe888d..41f5d047f6 100644
+--- a/libretro/syscalls.c
++++ b/libretro/syscalls.c
+@@ -119,9 +119,11 @@ int _open_r(struct _reent *reent, const char* name, int flags, int mode)
+         HCreate(0,0,pname,'????','TEXT');
+     }
+ 
+-    OSErr err = HOpenDF(0,0,pname,fsRdWrPerm,&ref);
++    // Use the permission asked for: fsRdWrPerm fails on a CD or a
++    // locked disk, so reading a file there would fail.
++    OSErr err = HOpenDF(0,0,pname,permission,&ref);
+     if(err == paramErr)
+-        err = HOpen(0,0,pname,fsRdWrPerm,&ref);
++        err = HOpen(0,0,pname,permission,&ref);
+ 
+     if(err)
+         return -1;    // TODO: errno

@@ -1,0 +1,32 @@
+Licences
+========
+
+Each part of this disc and its terms:
+
+  MacShell, MacShellNative, MacShell Server, the Nano frontend and the
+  shared libraries other than the game cores
+        original work of the MacShell project.
+
+  Nano  GNU nano, GPL-3.0: "GPL-3.0 (nano).txt". The source is in the
+        project repository (tools/reference/editors/nano and nanoApp).
+
+  Adventure, Wump, SpiRHunt, Tetris
+        BSD licences: "BSD games.txt".
+
+  Woods 430-point Adventure data (Data:woods430.dat)
+        "woods430 copyright.txt".
+
+  Monocypher (in MacShell Server)
+        BSD-2-Clause or CC0: "Monocypher.txt".
+
+  StuffIt method 13 tables (in MacShell's unsit)
+        from XADMaster (The Unarchiver), LGPL-2.1: "LGPL-2.1.txt".
+        The full source is in the project repository, so you can
+        rebuild the programs with a changed copy.
+
+  Retro68 runtime (in every program)
+        libretro: GPL-3 with the GCC Runtime Library Exception;
+        newlib: BSD-style licences. The exception allows these
+        programs under any terms.
+
+Source: https://github.com/webmonkey44/macshell

@@ -1,0 +1,59 @@
+MacShell CD
+===========
+
+MacShell is a command shell for Classic Mac OS. It is Mac-native: it
+works on HFS paths, resource forks, types and creators, and talks to
+the Toolbox directly.
+
+The disc
+--------
+
+  68k:      applications for 68000 and later Macs, System 6 and up
+  PPC:      applications for Power Macs, System 7.1.2 and up
+  Data:     Adventure data, MacShell manual and model data
+  Documentation:  MacShell and nano reference (PDF)
+  Licences: the licence texts of the parts that need them
+
+  MacShell          the shell, in a console window
+  MacShellNative    the shell in a normal Mac window
+  MacShell Server   the shell over SSH, no window (sshd, sftp, scp)
+  Nano              GNU nano, ported
+  Adventure, Wump, SpiRHunt, Tetris   game ports, built to test the
+                    shared libraries; experimental
+
+MacShell and Nano are the main programs. Everything else is
+experimental.
+
+Using it
+--------
+
+Copy the folder for your Mac to the hard disk and open MacShell.
+Type "help" for the commands and "man NAME" for a page. Copy the
+files in Data next to the applications that use them.
+
+MacShell Server: open it once, then use "sshd" in MacShell or the
+settings file it writes to set a password or add a key. Connect with
+any current OpenSSH client.
+
+The disc is a hybrid HFS / ISO 9660 CD. A Mac sees the HFS side.
+Basilisk II, SheepShaver and QEMU mount the .iso as a CD-ROM.
+
+The disc does not boot. It holds no Apple system software.
+
+What is not here
+----------------
+
+The McDonald 551-point and Long 751-point Adventure data may not be
+redistributed. Adventure lists them in its menu; get the files
+yourself (see the project README) and put them in Data.
+
+Source
+------
+
+https://github.com/webmonkey44/macshell
+
+The full source of everything on this disc, including nano, is
+there. See Licences for the terms of each part.
+
+This product includes software developed by the University of
+California, Berkeley and its contributors.

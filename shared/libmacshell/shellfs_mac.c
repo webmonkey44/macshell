@@ -565,11 +565,20 @@ FILE *shfs_fopen(const char *path, const char *mode) {
     if (is_bare_root_child(path)) return NULL;
     /* Point the default directory at the parent, then open the leaf.
      * See set_dir_to_parent() for why a full path will not do. */
+    /* The default directory goes back afterwards: the File Manager
+     * will not delete a folder that is the default directory, so
+     * "rm -r" of a folder just written into failed. */
     {
         char leaf[SH_NAME_MAX + 1];
+        short oldVol;
+        long oldDir;
+        int saved = HGetVol(NULL, &oldVol, &oldDir) == noErr;
         if (set_dir_to_parent(path, leaf, sizeof(leaf)) == 0) {
             FILE *fp = fopen(leaf, mode);
+            if (saved) HSetVol(NULL, oldVol, oldDir);
             if (fp) return fp;
+        } else if (saved) {
+            HSetVol(NULL, oldVol, oldDir);
         }
     }
     /* Fall back to the converted full path, which works for the
