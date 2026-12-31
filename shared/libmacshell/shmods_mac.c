@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "shmods.h"
+#include "mactrap.h"
+#include <OSUtils.h>   /* SysEnvirons */
 
 /* The four folders, in listing order: what is enabled first, then what
  * has been set aside. Extensions before control panels within each,
@@ -70,7 +72,18 @@ int shmods_next(long *iter, ShModInfo *out, int includeInactive) {
         }
         if (idx < 1) idx = 1;
 
-        if (FindFolder(kOnSystemDisk, kFolders[f].folder,
+        if (!mac_has_findfolder()) {
+            /* System 6: INITs and cdevs sit loose in the System Folder,
+             * and nothing is ever disabled by folder. */
+            SysEnvRec env;
+            WDPBRec wd;
+            if (f != 0 || SysEnvirons(1, &env) != noErr) { f = N_FOLDERS; break; }
+            memset(&wd, 0, sizeof(wd));
+            wd.ioVRefNum = env.sysVRefNum;
+            if (PBGetWDInfoSync(&wd) != noErr) { f = N_FOLDERS; break; }
+            vref  = wd.ioWDVRefNum;
+            dirID = wd.ioWDDirID;
+        } else if (FindFolder(kOnSystemDisk, kFolders[f].folder,
                        kDontCreateFolder, &vref, &dirID) != noErr) {
             /* A system without an Extensions (Disabled) folder has
              * simply never disabled anything -- not an error. */
@@ -105,7 +118,9 @@ int shmods_next(long *iter, ShModInfo *out, int includeInactive) {
         out->sizeK = (long)((pb.hFileInfo.ioFlLgLen +
                              pb.hFileInfo.ioFlRLgLen) / 1024);
         out->active         = kFolders[f].active;
-        out->isControlPanel = kFolders[f].cdev;
+        out->isControlPanel = mac_has_findfolder()
+                            ? kFolders[f].cdev
+                            : pb.hFileInfo.ioFlFndrInfo.fdType == 'cdev';
 
         *iter = ITER_MAKE(f, idx);
         return 1;

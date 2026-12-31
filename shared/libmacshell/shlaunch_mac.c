@@ -7,6 +7,7 @@
 #include <Files.h>
 #include <Gestalt.h>
 #include <AppleEvents.h>
+#include "mactrap.h"
 #include <Folders.h>   /* FindFolder, kOnSystemDisk, kSystemFolderType */
 
 #include <stdio.h>
@@ -364,6 +365,11 @@ static int FindByCreator(unsigned long creator, FSSpec *out) {
 
 static int FinderInfo(const char *path, FInfo *out) {
     FSSpec spec;
+    if (!mac_has_fsspec()) {                /* System 6: by full path */
+        Str255 hfs;
+        if (!path || !*path || shfs_hfs_path(path, hfs) != 0) return 0;
+        return HGetFInfo(0, 0, hfs, out) == noErr;
+    }
     if (!SpecFromPath(path, &spec)) return 0;
     return FSpGetFInfo(&spec, out) == noErr;
 }
@@ -525,8 +531,8 @@ static int LaunchSpec(FSSpec *app, const char *docPath,
  * unimplemented trap on a System 6 machine, which the 68k build
  * otherwise supports. */
 static int HaveLaunch(char *err, int errCap) {
-    long response;
-    if (Gestalt(gestaltOSAttr, &response) == noErr) return 1;
+    /* gestaltOSAttr alone is not enough: System 6.0.x answers it too. */
+    if (mac_has_procmgr() && mac_has_fsspec()) return 1;
     Copy(err, errCap, "launching needs System 7 or later");
     return 0;
 }

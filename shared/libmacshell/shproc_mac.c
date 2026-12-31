@@ -13,6 +13,7 @@
 
 #include "shproc.h"
 #include "procfs.h"
+#include "mactrap.h"   /* mac_has_procmgr: none on System 6 */
 
 /* Finds the REAL Process Serial Number for a pid, rather than rebuilding
  * one from it.
@@ -27,6 +28,7 @@
  * One enumeration, over a handful of processes. */
 static int psn_for_pid(long pid, ProcessSerialNumber *out) {
     ProcessSerialNumber psn;
+    if (!mac_has_procmgr()) return 0;
     psn.highLongOfPSN = 0;
     psn.lowLongOfPSN  = kNoProcess;
     while (GetNextProcess(&psn) == noErr) {
@@ -48,7 +50,7 @@ int shproc_next(ShProcIter *iter, ShProcInfo *out) {
     Str31               name;
     FSSpec              spec;
 
-    if (!iter || !out) return 0;
+    if (!iter || !out || !mac_has_procmgr()) return 0;
 
     if (!iter->started) {
         psn.highLongOfPSN = 0;
@@ -111,6 +113,7 @@ int shproc_quit(long pid, char *err, int errCap) {
     OSErr               e;
     const char         *why = 0;
 
+    if (!mac_has_procmgr()) { why = "needs System 7"; goto fail; }
     if (!psn_for_pid(pid, &psn)) { why = "no such process"; goto fail; }
 
     /* Refused rather than attempted. Asking ourselves to quit through
@@ -253,6 +256,7 @@ int shproc_activate(long pid, char *err, int errCap) {
     const char *why;
     OSErr e;
 
+    if (!mac_has_procmgr()) { why = "needs System 7"; goto fail; }
     if (!psn_for_pid(pid, &psn)) { why = "no such program"; goto fail; }
 
     if (GetCurrentProcess(&self) == noErr &&

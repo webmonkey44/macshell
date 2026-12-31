@@ -107,6 +107,12 @@ int  shfs_hfs_path(const char *path, unsigned char *out);
  * Returns 0 on success. */
 int  shfs_boot_volume(char *out, int cap);
 
+/* Mounted volume number `index` (1, 2, ...): its shell path ("/Disk")
+ * and size and free space in bytes. Returns 0, or -1 past the last one.
+ * For df. */
+int  shfs_volume(int index, char *path, int cap,
+                 unsigned long long *total, unsigned long long *avail);
+
 /* The folder this application is in, as a shell path.
  *
  * Needed because a BARE relative name and a RESOLVED one behave

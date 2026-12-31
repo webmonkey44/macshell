@@ -36,6 +36,9 @@
 #include <MacTypes.h>
 #include <Files.h>
 #include <MacMemory.h>
+#include "mactrap.h"
+#include <LowMem.h>   /* LMGetCurApRefNum */
+#include <OSUtils.h>  /* SysEnvirons */
 #include <Folders.h>   /* FindFolder, for the boot volume */
 #include <Processes.h> /* GetProcessInformation, for the app folder */
 
@@ -761,6 +764,66 @@ int shfs_hfs_path(const char *path, unsigned char *out) {
 
 /* See shellfs.h. FindFolder names the boot volume by asking where the
  * System Folder is, which is the definition of "boot" that matters. */
+/* PBXGetVolInfo gives 64-bit sizes (HFS+ disks over 2 GB); PBHGetVInfo
+ * caps them at 2 GB. On 68k the call is an inline trap that returns an
+ * error where it does not exist. On PowerPC InterfaceLib only has it
+ * from Mac OS 8.5 on, and importing it would stop the program loading
+ * on older systems, so call the same 68k trap through Mixed Mode. */
+#if TARGET_CPU_PPC
+#include <MixedMode.h>
+#include <Traps.h>
+#include <Patches.h>
+static OSErr xgetvolinfo(XVolumeParam *pb) {
+    enum {
+        kInfo = kRegisterBased
+            | RESULT_SIZE(SIZE_CODE(sizeof(OSErr)))
+            | REGISTER_RESULT_LOCATION(kRegisterD0)
+            | REGISTER_ROUTINE_PARAMETER(1, kRegisterD0, SIZE_CODE(sizeof(long)))
+            | REGISTER_ROUTINE_PARAMETER(2, kRegisterA0, SIZE_CODE(sizeof(void *)))
+    };
+    return (OSErr)CallOSTrapUniversalProc(GetOSTrapAddress(_HFSDispatch),
+                                          kInfo, 0x12L, pb);
+}
+#else
+static OSErr xgetvolinfo(XVolumeParam *pb) {
+    return PBXGetVolInfoSync(pb);
+}
+#endif
+
+int shfs_volume(int index, char *path, int cap,
+                unsigned long long *total, unsigned long long *avail) {
+    HParamBlockRec pb;
+    XVolumeParam xp;
+    Str255 name;
+    int i, n = 0;
+
+    if (!path || cap < 3 || index < 1) return -1;
+    memset(&pb, 0, sizeof(pb));
+    pb.volumeParam.ioNamePtr  = name;
+    pb.volumeParam.ioVolIndex = index;
+    if (PBHGetVInfoSync(&pb) != noErr) return -1;
+    *total = (unsigned long long)(unsigned short)pb.volumeParam.ioVNmAlBlks
+             * (unsigned long)pb.volumeParam.ioVAlBlkSiz;
+    *avail = (unsigned long long)(unsigned short)pb.volumeParam.ioVFrBlk
+             * (unsigned long)pb.volumeParam.ioVAlBlkSiz;
+
+    memset(&xp, 0, sizeof(xp));
+    xp.ioVRefNum  = pb.volumeParam.ioVRefNum;
+    xp.ioVolIndex = 0;                      /* by vRefNum */
+    if (xgetvolinfo(&xp) == noErr && xp.ioVTotalBytes != 0) {
+        *total = xp.ioVTotalBytes;
+        *avail = xp.ioVFreeBytes;
+    }
+
+    path[n++] = '/';
+    for (i = 1; i <= name[0] && n < cap - 1; i++) {
+        char c = (char)name[i];
+        path[n++] = (c == '/') ? ':' : c;
+    }
+    path[n] = '\0';
+    return 0;
+}
+
 int shfs_boot_volume(char *out, int cap) {
     short vref = 0;
     long  dir = 0;
@@ -769,9 +832,17 @@ int shfs_boot_volume(char *out, int cap) {
     int i, n;
 
     if (!out || cap < 3) return -1;
-    if (FindFolder(kOnSystemDisk, kSystemFolderType, kDontCreateFolder,
-                   &vref, &dir) != noErr)
-        return -1;
+    if (mac_has_findfolder()) {
+        if (FindFolder(kOnSystemDisk, kSystemFolderType, kDontCreateFolder,
+                       &vref, &dir) != noErr)
+            return -1;
+    } else {
+        /* System 6: SysEnvirons names the System Folder's working
+         * directory, and PBHGetVInfo takes that as a volume reference. */
+        SysEnvRec env;
+        if (SysEnvirons(1, &env) != noErr) return -1;
+        vref = env.sysVRefNum;
+    }
 
     memset(&pb, 0, sizeof(pb));
     pb.volumeParam.ioNamePtr  = name;
@@ -834,6 +905,15 @@ int shfs_app_folder(char *out, int cap) {
     FSSpec              spec;
 
     if (!out || cap < 4) return -1;
+    if (!mac_has_procmgr()) {
+        /* System 6: ask the File Manager where the open application
+         * file lives. */
+        FCBPBRec fcb;
+        memset(&fcb, 0, sizeof(fcb));
+        fcb.ioRefNum = LMGetCurApRefNum();
+        if (PBGetFCBInfoSync(&fcb) != noErr) return -1;
+        return build_shell_path(fcb.ioFCBVRefNum, fcb.ioFCBParID, out, cap);
+    }
     GetCurrentProcess(&psn);
     memset(&info, 0, sizeof(info));
     info.processInfoLength = sizeof(info);

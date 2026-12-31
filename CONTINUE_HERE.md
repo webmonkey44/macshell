@@ -1585,3 +1585,19 @@ rendering produced "> take lamp" after a clear, the new one produces
 NOT AFFECTED: the Win32 frontend uses a real EDIT control cleared with
 SetWindowTextA, and the console frontend uses fgets. Neither keeps a
 length-counted buffer of its own, so neither had this bug.
+
+## 2026-12-31: df, System 6 paths
+
+- df is real now: PBXGetVolInfo (8.5+, >2 GB right) with a PBHGetVInfo
+  fallback; -h; PATH args. PPC reaches PBXGetVolInfo through
+  CallOSTrapUniversalProc (InterfaceLib lacks it before 8.5).
+- Rule: when Mac OS has an old and a new call, support both. Use one
+  only if every target (System 6 68k, 7.1.2 PPC) has it.
+- mactrap: mac_has_fsspec/findfolder/procmgr/alias (Gestalt bits).
+  Guarded: boot volume (SysEnvirons), app folder (PBGetFCBInfo on
+  CurApRefNum), lsmod (System Folder on 6), ps/kill/activate,
+  launch (old gestaltOSAttr test was wrong on 6.0.x), file info
+  (HGetFInfo), sshd startup (says use Set Startup on 6).
+- MacTCP only for the network: OT keeps .IPP, so one API is enough.
+- Not yet run on a real System 6 machine.
+- Test VM .32 runs /untitled/srv8. Real Mac .157 (off) still has server4.

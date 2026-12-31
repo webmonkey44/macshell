@@ -312,6 +312,7 @@ static void show_status(void)
  * Items folder, so the Mac opens it at startup. The alias is named like
  * the program; "off" removes only an alias of that name. */
 #ifdef MAC_PORT
+#include "mactrap.h"
 #include <Aliases.h>
 #include <Folders.h>
 #include <Processes.h>
@@ -353,6 +354,12 @@ static int cmd_startup(const char *op)
     OSErr e;
     char name[64];
 
+    if (!mac_has_procmgr() || !mac_has_findfolder() ||
+        !mac_has_fsspec() || !mac_has_alias()) {
+        /* System 6 has no Startup Items folder. */
+        sh_outf("sshd: startup needs System 7; on System 6 use Set Startup in the Finder\n");
+        return 1;
+    }
     if ((e = startup_specs(&app, &alias)) != noErr) {
         sh_outf("sshd: cannot find the Startup Items folder (error %d)\n", e);
         return 1;

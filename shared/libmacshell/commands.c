@@ -1969,10 +1969,47 @@ static int do_uname(int argc, char **argv) {
     return 0;
 }
 
-static int do_df(void) {
-    out("Filesystem     1K-blocks      Used Available Use% Mounted on");
-    out("/                      -         -         -    -  /");
-    return 0;
+/* df: every mounted volume, or the ones holding the paths given.
+ * -h gives K/M/G instead of 1K blocks. */
+static void df_size(char *buf, unsigned long long b, int human) {
+    if (!human) { sprintf(buf, "%lu", (unsigned long)(b / 1024)); return; }
+    if (b >= 1024ULL * 1024 * 1024)
+        sprintf(buf, "%lu.%luG", (unsigned long)(b >> 30),
+                (unsigned long)((b % (1ULL << 30)) * 10 >> 30));
+    else if (b >= 1024UL * 1024)
+        sprintf(buf, "%luM", (unsigned long)(b >> 20));
+    else
+        sprintf(buf, "%luK", (unsigned long)(b >> 10));
+}
+
+static int do_df(int argc, char **argv, char *flags) {
+    int first = getopts(argc, argv, "hk", flags);
+    int human = has(flags, 'h'), i, v, rc = 0;
+    char path[300], t[24], u[24], a[24];
+    unsigned long long total, avail;
+    outf("%-24s %10s %10s %10s %4s\n", "Volume",
+         human ? "Size" : "1K-blocks", "Used", "Available", "Use%");
+    for (v = 1; shfs_volume(v, path, sizeof(path), &total, &avail) == 0; v++) {
+        unsigned long pct;
+        size_t pl = strlen(path);
+        if (first < argc) {                 /* only volumes holding these */
+            int want = 0;
+            for (i = first; i < argc; i++) {
+                sh_resolve(argv[i], gPathA, sizeof(gPathA));
+                if (!strncmp(gPathA, path, pl) &&
+                    (gPathA[pl] == '/' || gPathA[pl] == '\0' || pl == 1))
+                    want = 1;
+            }
+            if (!want) continue;
+        }
+        pct = total ? (unsigned long)((total - avail) * 100 / total) : 0;
+        df_size(t, total, human);
+        df_size(u, total - avail, human);
+        df_size(a, avail, human);
+        outf("%-24s %10s %10s %10s %3lu%%\n", path, t, u, a, pct);
+    }
+    if (v == 1) { err("df", "", "no volumes"); rc = 1; }
+    return rc;
 }
 
 /* env lists the EXPORTED variables plus the ones the shell maintains
@@ -2246,7 +2283,7 @@ int cmd_dispatch(int argc, char **argv,
     else if (!strcmp(argv[0], "free"))    rc = do_free();
     else if (!strcmp(argv[0], "uptime"))  rc = do_uptime();
     else if (!strcmp(argv[0], "uname"))   rc = do_uname(argc, argv);
-    else if (!strcmp(argv[0], "df"))      rc = do_df();
+    else if (!strcmp(argv[0], "df"))      rc = do_df(argc, argv, flagbuf);
     else if (!strcmp(argv[0], "history")) rc = do_history();
     else if (!strcmp(argv[0], "color") || !strcmp(argv[0], "colour")) {
         if (argc > 1 && (!strcmp(argv[1], "off") || !strcmp(argv[1], "never")))

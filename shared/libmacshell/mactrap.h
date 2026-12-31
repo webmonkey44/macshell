@@ -33,6 +33,14 @@ int mac_trap_available(short trapNumber);
  * Every Gestalt call in the shell goes through this. */
 int mac_gestalt(long selector, long *out);
 
+/* System 7 managers, each asked of Gestalt by its own bit. On System 6
+ * these say no and the caller takes its older path (or reports that the
+ * feature needs System 7). Never call the System 7 routine without one. */
+int mac_has_fsspec(void);        /* FSMakeFSSpec, FSp* calls */
+int mac_has_findfolder(void);    /* FindFolder */
+int mac_has_procmgr(void);       /* Process Manager: GetProcessInformation... */
+int mac_has_alias(void);         /* Alias Manager: NewAlias... */
+
 /* Non-zero when Color QuickDraw is present. Anything that touches a
  * GDevice must ask first: on a Plus there are no graphics devices. */
 int mac_has_color_qd(void);

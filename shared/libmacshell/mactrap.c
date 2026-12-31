@@ -47,6 +47,16 @@ int mac_trap_available(short trapNumber) {
            NGetTrapAddress(TRAP_UNIMPLEMENTED, ToolTrap);
 }
 
+static int gestalt_bit(long selector, int bit) {
+    long v;
+    return mac_gestalt(selector, &v) && (v & (1L << bit));
+}
+
+int mac_has_fsspec(void)     { return gestalt_bit(gestaltFSAttr, gestaltHasFSSpecCalls); }
+int mac_has_findfolder(void) { return gestalt_bit(gestaltFindFolderAttr, gestaltFindFolderPresent); }
+int mac_has_procmgr(void)    { return gestalt_bit(gestaltOSAttr, gestaltLaunchControl); }
+int mac_has_alias(void)      { return gestalt_bit(gestaltAliasMgrAttr, gestaltAliasMgrPresent); }
+
 int mac_gestalt(long selector, long *out) {
     long v = 0;
     static int checked, present;

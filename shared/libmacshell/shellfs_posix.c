@@ -23,6 +23,7 @@
 #include <stdlib.h>
 
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #include <dirent.h>
 #include <utime.h>
@@ -185,6 +186,17 @@ int shfs_hfs_path(const char *path, unsigned char *out) {
  * PATH of "/Applications" and "/Apple Extras", which exist on neither
  * Linux nor Windows -- so this declines, and macshellrc says plainly
  * that the disk could not be identified. */
+/* One volume: the file system holding "/". */
+int shfs_volume(int index, char *path, int cap,
+                unsigned long long *total, unsigned long long *avail) {
+    struct statvfs v;
+    if (index != 1 || cap < 2 || statvfs("/", &v) != 0) return -1;
+    *total = (unsigned long long)v.f_blocks * v.f_frsize;
+    *avail = (unsigned long long)v.f_bavail * v.f_frsize;
+    strcpy(path, "/");
+    return 0;
+}
+
 int shfs_boot_volume(char *out, int cap) {
     (void)out; (void)cap;
     return -1;
