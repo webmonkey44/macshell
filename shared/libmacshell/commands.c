@@ -960,7 +960,7 @@ static int line_matches(const char *pat, const char *line, int icase) {
 
 static int grep_file(const char *pat, const char *name, const char *flags, int showName) {
     char path[SH_PATH_MAX + 1];
-    FILE *fp; long ln = 0; int found = 0;
+    FILE *fp; long ln = 0, count = 0; int found = 0;
     sh_resolve(name, path, sizeof(path));
     fp = shfs_fopen(path, "rb");
     if (!fp) return -1;
@@ -974,6 +974,7 @@ static int grep_file(const char *pat, const char *name, const char *flags, int s
         if (!m) continue;
         found = 1;
         if (has(flags,'l')) { out(name); break; }
+        if (has(flags,'c')) { count++; continue; }
         if (showName && has(flags,'n'))
             outf("%s%s%s:%s%ld%s:%s\n", shc_seq(SHC_MAGENTA), name, shc_seq(SHC_RESET),
                  shc_seq(SHC_GREEN), ln, shc_seq(SHC_RESET), gXfer);
@@ -985,6 +986,10 @@ static int grep_file(const char *pat, const char *name, const char *flags, int s
             out(gXfer);
     }
     fclose(fp);
+    if (has(flags,'c') && !has(flags,'l')) {
+        if (showName) outf("%s%s%s:%ld\n", shc_seq(SHC_MAGENTA), name, shc_seq(SHC_RESET), count);
+        else outf("%ld\n", count);
+    }
     return found;
 }
 
@@ -1006,10 +1011,10 @@ static int grep_dir(const char *pat, const char *dir, const char *flags) {
 
 static int do_grep(int argc, char **argv) {
     char flags[16];
-    int first = getopts(argc, argv, "invlrR", flags);
+    int first = getopts(argc, argv, "invlcrR", flags);
     const char *pat;
     int i, found = 0;
-    if (first >= argc) { sh_out("usage: grep [-invlr] PATTERN [FILE...]"); return 2; }
+    if (first >= argc) { sh_out("usage: grep [-invlcr] PATTERN [FILE...]"); return 2; }
     pat = argv[first++];
     if (first >= argc) { err("grep", "", "no input files"); return 2; }
     for (i = first; i < argc; i++) {
