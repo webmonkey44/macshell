@@ -61,7 +61,9 @@ needs MacTCP or Open Transport.
 The first start writes "MacShell SSH Settings" with a random password
 beside the application (in the Preferences folder when that is a CD
 or locked). Read it there, set your own with `sshd password`, or add a
-key with `sshd key ssh-ed25519 AAAA...`. `man sshd` has the rest.
+key with `sshd key ssh-ed25519 AAAA...`. `sshd startup on` opens the
+application at every boot (an alias in the Startup Items folder).
+`man sshd` has the rest.
 
     ssh mac@my-mac                     a shell
     ssh mac@my-mac 'ls -l /Disk'       one command
@@ -82,6 +84,12 @@ audited. Keep it on networks you trust.
 To send a build to a Mac and unpack it in one step:
 
     tools/macpush.sh mac@my-mac /Disk/Apps build/ppc/*/*-ppc.bin
+
+To copy many files off a Mac with both forks (MacBinary, in batches,
+resumable), then into an HFS disk image any Mac emulator opens:
+
+    tools/macpull.sh mac@my-mac files.txt out/
+    tools/macpull-image.py out/ dirs.txt "/Disk/Folder" folder.hfs "Folder"
 
 ## Building
 

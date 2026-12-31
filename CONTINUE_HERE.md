@@ -2,6 +2,32 @@
 
 Newest first. The long log below it is older history.
 
+Evening, 2026-12-31 (real use on a Power Mac 7600 at 192.168.55.157):
+- Shell: the word arena wrapped instead of being freed per line, so
+  about every 26th line ran with a word cut short (lost text). Now a
+  stack freed after each line; a line too long once expanded is not
+  run. Redirection targets honour quotes. Test: interop.sh, 400 long
+  stdin lines.
+- sshd: a long find/grep/ls -R/cp -r/rm -r stops when the client goes
+  (sh_stop_check); before, the port stayed shut until it finished.
+  UTF-8 input (stdin, exec, line editor) becomes MacRoman. Line state
+  resets per session. sshd_poll cannot re-enter itself.
+- sshd startup on|off|status: alias in the Startup Items folder.
+- lock / unlock (the Finder's Locked box); rm says when a file is
+  locked.
+- tools/macpull.sh: fetch many files off a Mac as MacBinary, in
+  batches, resumable, with retries. tools/macpull-image.py: put them
+  into an HFS disk image (names from the MacBinary headers).
+  tools/macpush.sh retries when the server is still closing.
+- MacShell Server can be swapped over SSH: push to a new folder, open
+  it, `sshd stop` the old one (the new one takes the port within
+  15 s), `sshd startup off; sshd startup on`, delete the old folder.
+  Check each step before the next.
+- Known: `df` prints only dashes on the Mac. No pipes yet. find has
+  only -name and -type.
+- Rust on Retro68 now lives in github.com/webmonkey44/Retro68 (branch
+  rust), with LLVM 23.1.7 and our m68k fixes.
+
 Later on 2026-12-31:
 - CD: tools/make-cd-image.sh makes build/MacShell.iso (was
   BSD-Games-All.iso): tracked data only, Read Me, Licences,
@@ -34,10 +60,7 @@ Open:
   (~/macdev/basilisk has the AppImage and a Quadra 650 ROM; no disk
   or prefs yet).
 - StuffIt 5 archives and Arsenic (method 15) are not read.
-- MacShell Server cannot replace itself over SSH; swap it from the
-  Mac's console (rm, mv, open).
-- A Rust path on Retro68: ~/macdev/retro68-rust (local, not in this
-  repository yet).
+- Rust on Retro68: see github.com/webmonkey44/Retro68 (branch rust).
 
 # CONTINUATION MANIFEST
 # ============================================================

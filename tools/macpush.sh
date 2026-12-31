@@ -16,14 +16,26 @@ HOST=$1 DEST=$2
 shift 2
 B=$(mktemp)
 trap 'rm -f "$B"' EXIT
+# ssh exits 255 when it cannot connect: the server may still be closing
+# the last session. Try again a few times.
+retry() {
+	for i in 1 2 3 4 5; do
+		"$@" && return 0 || r=$?
+		[ $r = 255 ] || return $r
+		sleep 2
+	done
+	return 255
+}
 CMD=""
 for f; do
 	n=$(basename "$f")
 	printf 'put "%s" "%s/%s"\n' "$f" "$DEST" "$n" >> "$B"
 	CMD="$CMD unbin -f \"$DEST/$n\" && rm \"$DEST/$n\";"
 done
+# Commands on stdin, not -b: batch mode turns password logins off.
+# A failed put shows up as unbin's "no such file" below.
 # shellcheck disable=SC2086
-sftp $SSH_OPTS -b "$B" "$HOST" >/dev/null
+retry sftp $SSH_OPTS "$HOST" < "$B" >/dev/null
 sleep 1.1		# the server takes one new connection a second
 # shellcheck disable=SC2086
-ssh $SSH_OPTS "$HOST" "$CMD"
+retry ssh $SSH_OPTS "$HOST" "$CMD"
