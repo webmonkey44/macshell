@@ -1604,7 +1604,7 @@ length-counted buffer of its own, so neither had this bug.
   (HGetFInfo), sshd startup (says use Set Startup on 6).
 - MacTCP only for the network: OT keeps .IPP, so one API is enough.
 - Not yet run on a real System 6 machine.
-- Test VM .32 runs /untitled/srv10. Real Mac .157 (off) still has server4.
+- Test VM .32 runs /untitled/srv11. Real Mac .157 (off) still has server4.
 
 ## Fixed 2027-01-01: server dies after a long CPU hog
 
