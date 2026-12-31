@@ -115,6 +115,16 @@ int shfs_mkdir(const char *path)  { return procfs_is_proc(path) ? -1 : mkdir(pat
 int shfs_rmdir(const char *path)  { return procfs_is_proc(path) ? -1 : rmdir(path); }
 int shfs_unlink(const char *path) { return procfs_is_proc(path) ? -1 : unlink(path); }
 
+/* No lock bit here: no write permission for anyone stands in for it. */
+int shfs_lock(const char *path, int op) {
+    struct stat st;
+    if (procfs_is_proc(path) || stat(path, &st) != 0) return -1;
+    if (op < 0) return (st.st_mode & 0222) ? 0 : 1;
+    if (chmod(path, op ? (st.st_mode & ~0222) : (st.st_mode | 0200)) != 0)
+        return -1;
+    return op;
+}
+
 int shfs_rename(const char *from, const char *to) {
     if (procfs_is_proc(from) || procfs_is_proc(to)) return -1;
     return rename(from, to);

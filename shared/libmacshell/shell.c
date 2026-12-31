@@ -320,13 +320,19 @@ static int glob_expand(const char *pat, char **argv, int argc, int max) {
 
 static char gArena[4096];      /* words of one line, expanded */
 static int  gArenaUsed;
+static int  gArenaOver;        /* a word did not fit: the line must not run */
 
+/* Used as a stack: a line takes what its words need and gives it back
+ * when its command returns (sh_run_line_one), so lines run from inside
+ * a line keep the outer words intact. It used to wrap around when
+ * full instead, which cut a word every 4 KB of words and ran the
+ * command with it: a long rm -r path could lose its end. */
 static char *arena_start(void) {
-    if (gArenaUsed > (int)sizeof(gArena) - 2) gArenaUsed = 0;
     return gArena + gArenaUsed;
 }
 static void arena_put(char c) {
     if (gArenaUsed < (int)sizeof(gArena) - 1) gArena[gArenaUsed++] = c;
+    else gArenaOver = 1;
 }
 static void arena_puts(const char *s) {
     while (s && *s) arena_put(*s++);
@@ -543,6 +549,7 @@ void sh_expand_word(const char *in, char *out, int cap) {
     if (n > cap - 1) n = cap - 1;
     memcpy(out, start, (size_t)n);
     out[n] = '\0';
+    gArenaUsed = (int)(start - gArena);     /* copied out: give it back */
 }
 
 /* ---- tokenizer ---------------------------------------------------- */
@@ -568,8 +575,14 @@ static int tokenize(char *line, char **argv, int max,
             p++;
             if (isOut && *p == '>') { *append = 1; p++; }
             while (*p == ' ' || *p == '\t') p++;
-            start = p;
-            while (*p && *p != ' ' && *p != '\t') p++;
+            if (*p == '"' || *p == '\'') {         /* > "a name with spaces" */
+                char q = *p++;
+                start = p;
+                while (*p && *p != q) p++;
+            } else {
+                start = p;
+                while (*p && *p != ' ' && *p != '\t') p++;
+            }
             if (*p) *p++ = '\0';
             if (isOut) *outFile = start; else *inFile = start;
             continue;
@@ -743,7 +756,19 @@ static int run_separated(const char *line) {
     return wantExit;
 }
 
+static int sh_run_line_words(const char *line);
+
+/* The words of this line live in the arena until its command returns. */
 static int sh_run_line_one(const char *line) {
+    int mark = gArenaUsed, over = gArenaOver, rc;
+    gArenaOver = 0;
+    rc = sh_run_line_words(line);
+    gArenaUsed = mark;
+    gArenaOver = over;
+    return rc;
+}
+
+static int sh_run_line_words(const char *line) {
     char *argv[SH_MAX_ARGS + SH_GLOB_MAX + 1];
     const char *outFile, *inFile;
     int append, argc;
@@ -772,6 +797,12 @@ static int sh_run_line_one(const char *line) {
     argc = tokenize(gLine, argv, SH_MAX_ARGS + SH_GLOB_MAX,
                     &outFile, &append, &inFile);
     if (argc == 0) { gStatus = 0; shpool_release(poolMark); return 0; }
+    if (gArenaOver) {                   /* never run a cut word */
+        sh_out("sh: line too long once expanded; not run");
+        gStatus = 2;
+        shpool_release(poolMark);
+        return 0;
+    }
 
     /* Leading NAME=value assignments, per POSIX 2.9.1. With no command
      * after them they persist; with one, they apply to that command

@@ -362,6 +362,8 @@ void sshd_name_from_utf8(char *out, int cap, const char *in, int n)
     out[o] = 0;
 }
 
+static void line_reset(void);
+
 /* ---- packets ---- */
 
 static void tx_flush(void)
@@ -756,12 +758,19 @@ static void got_userauth(const unsigned char *p, int n)
         if (ln >= (int)sizeof pw) ln = sizeof pw - 1;
         memcpy(pw, q, ln);
         pw[ln] = 0;
+        /* a pasted password may bring its line end along; a password
+         * in the settings file cannot hold one */
+        while (ln > 0 && (pw[ln - 1] == '\r' || pw[ln - 1] == '\n')) pw[--ln] = 0;
         diff = (unsigned)(strlen(pw) ^ strlen(gCfg.password));
         for (i = 0; pw[i] && gCfg.password[i]; i++)
             diff |= (unsigned char)(pw[i] ^ gCfg.password[i]);
         crypto_wipe(pw, sizeof pw);
         if (!r.bad && !diff) { auth_ok("password"); return; }
-        logf_("failed password for ", c.user);
+        {
+            char m[120];        /* the length helps find typing and paste trouble */
+            snprintf(m, sizeof m, "failed password for %s (%d characters)", c.user, ln);
+            sshd_app_log(m);
+        }
         c.fails++;
     } else if (!strcmp(method, "publickey") && gCfg.nkeys) {
         int hassig = r_byte(&r), bn, sn;
@@ -834,8 +843,7 @@ static void got_channel_request(const unsigned char *p, int n)
             const unsigned char *p = r_str(&r, &n);
             c.cmd_len = n;              /* kept to refuse a long one, not cut it */
             if (n >= (int)sizeof c.cmd) n = 0;
-            memcpy(c.cmd, p, (size_t)n);
-            c.cmd[n] = 0;
+            sshd_name_from_utf8(c.cmd, sizeof c.cmd, (const char *)p, n);
         }
         c.mode = MODE_EXEC;
         c.exec_pending = 1;
@@ -984,6 +992,7 @@ static void handle(const unsigned char *p, int n)
         c.mode = MODE_NONE;
         c.pty = c.started = c.eof_in = c.closed_out = c.ended = 0;
         inqlen = 0;
+        line_reset();
         p_begin(MSG_CHANNEL_OPEN_CONFIRMATION);
         p_u32(sender);
         p_u32(c.lid);
@@ -1187,6 +1196,20 @@ static int gCapture;
 
 int sshd_capturing(void) { return gCapture; }
 int sshd_interrupted(void) { return c.interrupted; }
+
+/* Asked by long commands between entries. Reads the network at most
+ * once a second, so a ^C or a closed connection is seen while the
+ * command runs; without this a find over a big disk kept the server
+ * busy, and its port closed, long after the client had gone. */
+int sshd_should_stop(void)
+{
+    static unsigned long last;
+    unsigned long t;
+    if (!c.running) return 0;
+    t = sshd_seconds();
+    if (t != last) { last = t; pump(); }
+    return c.dead || !c.chan || c.interrupted;
+}
 int sshd_connected(void) { return c.up && c.authed; }
 
 void sshd_write(const char *s, size_t n)
@@ -1247,6 +1270,36 @@ static int gLineLen, gEsc, gHist, gLastCR;
 static unsigned long gUni;
 static int gUniLeft;
 
+/* A new channel starts with an empty line: a session cut off mid-line
+ * must not leave its half for the next one to run. */
+static void line_reset(void)
+{
+    gLineLen = gLineOver = gEsc = gHist = gLastCR = gUniLeft = 0;
+}
+
+/* Typed text arrives as UTF-8; the shell works in MacRoman. Returns 0
+ * while a character is still incomplete, else 1 with *pb the byte to
+ * use. Every input path goes through here: the line editor, plain
+ * stdin lines and the read command. */
+static int utf8_in(unsigned *pb)
+{
+    unsigned b = *pb;
+    if (gUniLeft) {
+        if ((b & 0xc0) == 0x80) {
+            gUni = gUni << 6 | (b & 63);
+            if (--gUniLeft) return 0;
+            *pb = gCfg.macroman ? (unsigned)from_unicode(gUni) : '?';
+            return 1;
+        }
+        gUniLeft = 0;
+    } else if (b >= 0xc0 && b < 0xf8 && gCfg.macroman) {
+        gUniLeft = b >= 0xf0 ? 3 : b >= 0xe0 ? 2 : 1;
+        gUni = b & (0x3f >> gUniLeft);
+        return 0;
+    }
+    return 1;
+}
+
 static void prompt(void)
 {
     gCapture = 1;
@@ -1297,19 +1350,7 @@ static int edit_byte(unsigned b)
     }
     if (b == '\n' && gLastCR) { gLastCR = 0; return 0; }
     gLastCR = b == '\r';
-    if (gUniLeft) {
-        if ((b & 0xc0) == 0x80) {
-            gUni = gUni << 6 | (b & 63);
-            if (--gUniLeft) return 0;
-            b = gCfg.macroman ? (unsigned)from_unicode(gUni) : '?';
-        } else {
-            gUniLeft = 0;
-        }
-    } else if (b >= 0xc0 && b < 0xf8 && gCfg.macroman) {
-        gUniLeft = b >= 0xf0 ? 3 : b >= 0xe0 ? 2 : 1;
-        gUni = b & (0x3f >> gUniLeft);
-        return 0;
-    }
+    if (!utf8_in(&b)) return 0;
     switch (b) {
     case 0x1b:
         gEsc = 1;
@@ -1357,6 +1398,7 @@ static int edit_byte(unsigned b)
 /* Without a pty: lines end in \n, nothing is echoed or prompted. */
 static int plain_byte(unsigned b)
 {
+    if (!utf8_in(&b)) return 0;
     if (b == '\r') return 0;
     if (b == '\n') {
         gLine[gLineLen] = 0;
@@ -1382,6 +1424,7 @@ int sshd_read_line(char *buf, int cap)
         while (inqlen && !c.dead) {
             unsigned b = inq[0];
             inq_take(1);
+            if (!utf8_in(&b)) continue;
             if (b == '\r' || b == '\n') {
                 if (c.pty) sshd_write("\n", 1);
                 buf[n] = 0;
@@ -1488,6 +1531,8 @@ void sshd_stop(void)
     crypto_wipe(&gCfg, sizeof gCfg);
 }
 
+static int gPolling;
+
 void sshd_poll(void)
 {
     if (!gListening) return;
@@ -1497,7 +1542,11 @@ void sshd_poll(void)
         conn_start();
     }
     pump();
-    if (c.running) return;              /* called again from inside a command */
+    /* Called again from inside: a command, or a send that waits for room
+     * and yields. Only read the network then; feeding input from here
+     * too mixed lines up and lost bytes. */
+    if (c.running || gPolling) return;
+    gPolling = 1;
 
     if (!c.dead && !c.authed && sshd_seconds() - c.t0 > GRACE)
         disconnect(2, "login took too long");
@@ -1547,5 +1596,6 @@ void sshd_poll(void)
 #endif
         }
     }
+    gPolling = 0;
     if (c.dead) conn_end();
 }

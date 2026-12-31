@@ -672,6 +672,7 @@ static int ls_recurse(const char *dir, const char *flags) {
     sh_resolve(dir, path, sizeof(path));
     if (shfs_opendir(path, &d) != 0) return rc;
     while (shfs_readdir(&d, &e)) {
+        if (sh_should_stop()) break;
         if (!e.isDir) continue;
         if (strcmp(e.name, ".") == 0 || strcmp(e.name, "..") == 0) continue;
         if (e.name[0] == '.' && !has(flags, 'a')) continue;
@@ -993,6 +994,7 @@ static int grep_dir(const char *pat, const char *dir, const char *flags) {
     sh_resolve(dir, path, sizeof(path));
     if (shfs_opendir(path, &d) != 0) return -1;
     while (shfs_readdir(&d, &e)) {
+        if (sh_should_stop()) break;
         if (e.name[0] == '.') continue;
         snprintf(child, sizeof(child), "%s/%s", dir, e.name);
         if (e.isDir) { if (grep_dir(pat, child, flags) > 0) found = 1; }
@@ -1034,6 +1036,7 @@ static void find_walk(const char *dir, const char *namePat, char type, int *n) {
     sh_resolve(dir, path, sizeof(path));
     if (shfs_opendir(path, &d) != 0) return;
     while (shfs_readdir(&d, &e)) {
+        if (sh_should_stop()) break;
         if (strcmp(e.name, ".") == 0 || strcmp(e.name, "..") == 0) continue;
         snprintf(child, sizeof(child), "%s/%s",
                  strcmp(dir, "/") == 0 ? "" : dir, e.name);
@@ -1112,6 +1115,7 @@ static int copy_tree(const char *from, const char *to) {
         char a[SH_PATH_MAX + 1], b[SH_PATH_MAX + 1];
         if (shfs_opendir(from, &d) != 0) return -1;
         while (shfs_readdir(&d, &e)) {
+            if (sh_should_stop()) break;
             if (strcmp(e.name, ".") == 0 || strcmp(e.name, "..") == 0) continue;
             snprintf(a, sizeof(a), "%s/%s", from, e.name);
             snprintf(b, sizeof(b), "%s/%s", to, e.name);
@@ -1131,6 +1135,7 @@ static int remove_tree(const char *path) {
         char child[SH_PATH_MAX + 1];
         if (shfs_opendir(path, &d) == 0) {
             while (shfs_readdir(&d, &e)) {
+                if (sh_should_stop()) break;
                 if (strcmp(e.name, ".") == 0 || strcmp(e.name, "..") == 0) continue;
                 snprintf(child, sizeof(child), "%s/%s", path, e.name);
                 if (remove_tree(child) == 0) shfs_readdir_removed(&d);
@@ -1249,7 +1254,10 @@ static int do_rm(int argc, char **argv) {
              * is the entire point of asking for the Trash -- walking it
              * and deleting the contents would defeat that. */
             if (toTrash && shfs_trash(gPathA) == 0) continue;
-            if (remove_tree(gPathA) != 0) { err("rm", argv[i], "Cannot remove"); rc = 1; }
+            if (remove_tree(gPathA) != 0) {
+                err("rm", argv[i], "Cannot remove all of it (locked files are left; see unlock)");
+                rc = 1;
+            }
         } else {
             if (toTrash && shfs_trash(gPathA) == 0) continue;
             /* The Trash was asked for and could not be used. Deleting
@@ -1262,7 +1270,11 @@ static int do_rm(int argc, char **argv) {
                 continue;
             }
             if (shfs_unlink(gPathA) != 0) {
-                if (!has(flags,'f')) { err("rm", argv[i], "Cannot remove"); rc = 1; }
+                if (!has(flags,'f')) {
+                    err("rm", argv[i], shfs_lock(gPathA, -1) == 1 ?
+                        "File is locked (unlock it first)" : "Cannot remove");
+                    rc = 1;
+                }
             }
         }
     }
@@ -1320,6 +1332,20 @@ static int do_touch(int argc, char **argv) {
                     "/ lists the mounted disks; create files inside one");
             else
                 err("touch", argv[i], "Cannot touch");
+            rc = 1;
+        }
+    }
+    return rc;
+}
+
+/* lock / unlock: the Finder's "Locked" box. */
+static int do_lock(int argc, char **argv, int op) {
+    int i, rc = 0;
+    if (argc < 2) { sh_out(op ? "usage: lock FILE..." : "usage: unlock FILE..."); return 2; }
+    for (i = 1; i < argc; i++) {
+        sh_resolve(argv[i], gPathA, sizeof(gPathA));
+        if (shfs_lock(gPathA, op) < 0) {
+            err(argv[0], argv[i], op ? "Cannot lock" : "Cannot unlock");
             rc = 1;
         }
     }
@@ -2147,6 +2173,8 @@ int cmd_dispatch(int argc, char **argv,
     else if (!strcmp(argv[0], "mkdir"))   rc = do_mkdir(argc, argv);
     else if (!strcmp(argv[0], "rmdir"))   rc = do_rmdir(argc, argv);
     else if (!strcmp(argv[0], "touch"))   rc = do_touch(argc, argv);
+    else if (!strcmp(argv[0], "lock"))    rc = do_lock(argc, argv, 1);
+    else if (!strcmp(argv[0], "unlock"))  rc = do_lock(argc, argv, 0);
     else if (!strcmp(argv[0], "unbin"))   rc = do_unbin(argc, argv);
     else if (!strcmp(argv[0], "macbin"))  rc = do_macbin(argc, argv);
     else if (!strcmp(argv[0], "binhex"))  rc = do_binhex(argc, argv);
@@ -2298,3 +2326,5 @@ int cmd_dispatch(int argc, char **argv,
 /* Commands a program adds on top of the built-in ones (the SSH server's
  * "sshd", say). Returns -1 for a name it does not know. */
 int (*sh_extra_command)(int argc, char **argv);
+int (*sh_stop_check)(void);
+int sh_should_stop(void) { return sh_stop_check ? sh_stop_check() : 0; }

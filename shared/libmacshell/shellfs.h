@@ -65,6 +65,10 @@ int  shfs_stat(const char *path, ShDirEnt *e);
 int  shfs_mkdir(const char *path);
 int  shfs_rmdir(const char *path);
 int  shfs_unlink(const char *path);
+/* The Finder's "Locked" box (the file's lock bit). op 1 locks, 0
+ * unlocks, -1 only asks. Returns 1 locked, 0 unlocked, -1 on error. A
+ * locked file cannot be deleted, renamed or written. */
+int  shfs_lock(const char *path, int op);
 
 /* Moves a file to the Trash instead of deleting it.
  *

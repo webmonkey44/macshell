@@ -407,6 +407,21 @@ int shfs_unlink(const char *path) {
     return PBHDeleteSync(&pb) == noErr ? 0 : -1;
 }
 
+int shfs_lock(const char *path, int op) {
+    HParamBlockRec pb;
+    Str255 hfs;
+    OSErr e;
+    if (procfs_is_proc(path) || unix_to_hfs(path, hfs) != 0) return -1;
+    memset(&pb, 0, sizeof(pb));
+    pb.fileParam.ioNamePtr = hfs;
+    if (op == 1) e = PBHSetFLockSync(&pb);
+    else if (op == 0) e = PBHRstFLockSync(&pb);
+    else e = PBHGetFInfoSync(&pb);
+    if (e != noErr) return -1;
+    if (op >= 0) return op;
+    return (pb.fileParam.ioFlAttrib & 0x01) ? 1 : 0;
+}
+
 /* Renames a file or folder in place. */
 static OSErr hrename(short vref, long parent, StringPtr leaf, StringPtr name) {
     HParamBlockRec pb;

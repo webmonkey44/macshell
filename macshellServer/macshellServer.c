@@ -76,6 +76,15 @@ int main(void)
     sh_init();
     sh_set_clear(clear_screen);
     sshd_shell_init(1, 0);
+    /* The port may still be held by the copy this one replaces (it is
+     * stopping after a remote update): try again for 15 seconds. */
+    {
+        unsigned long until = TickCount() + 15 * 60;
+        while (!sshd_shell_running() && TickCount() < until) {
+            WaitNextEvent(0, &e, 60, NULL);
+            sshd_shell_init(1, 0);
+        }
+    }
     if (!sshd_shell_running()) return 1;    /* the log says why */
     for (;;) {
         WaitNextEvent(everyEvent, &e, sshd_connected() ? 1 : 6, NULL);

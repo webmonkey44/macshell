@@ -50,6 +50,8 @@ for k in mlkem768x25519-sha256 curve25519-sha256 curve25519-sha256@libssh.org; d
 done
 check "openssh: big output (3 MB base64)" 'base64 -w 76 up.bin > big.txt; $S cat $W/big.txt | cmp - big.txt'; pause
 check "openssh: script on stdin, no pty" '[ "$(printf "echo one\necho two\n" | $S -T)" = "$(printf "one\ntwo")" ]'; pause
+check "openssh: 400 long stdin lines, all words intact" 'for i in $(seq 100 499); do echo "echo \"$i /Macintosh/Desktop Folder/data archive/7.6.1/CD Extras/QuickDraw 3D Extras/Cumulus 2.5 for QuickDraw 3D/Docs/X$i\""; done > many.txt; sed "s/^echo \"//; s/\"\$//" many.txt > many.want; $S -T < many.txt | cmp - many.want'; pause
+check "openssh: quoted redirection target" '$S "echo q > \"$F/a b\"" && [ "$(cat "$F/a b")" = q ]'; pause
 check "openssh: pty session" '(sleep 1; printf "echo pty-ok\r"; sleep 1; printf "exit\r"; sleep 1) | $S -tt | grep -q "^pty-ok"'; pause
 check "openssh: SetEnv refused politely" '[ "$($S -o SetEnv=FOO=1 echo e)" = e ]'; pause
 check "openssh: -A agent request refused politely" '[ "$($S -A echo a)" = a ]'; pause

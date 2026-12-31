@@ -49,6 +49,12 @@ int  sh_break_pending(void);
 int  sh_continue_pending(void);
 void sh_clear_loop_ctl(void);
 
+/* Long commands (find, ls -R, grep -r, cp -r, rm -r) ask this between
+ * entries and stop when it says so: ^C, or the SSH client is gone.
+ * sshd sets the hook; without one it never says stop. */
+extern int (*sh_stop_check)(void);
+int sh_should_stop(void);
+
 /* Shared with shell.c */
 /* Whether `rm` moves to the Trash, from $RMTRASH. The shell reports
  * this at startup, because a delete that does not behave the way the

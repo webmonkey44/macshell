@@ -43,6 +43,7 @@ int  sshd_capturing(void);
 void sshd_write(const char *s, size_t n);
 void sshd_puts(const char *s);              /* sshd_write + newline */
 int  sshd_read_line(char *buf, int cap);    /* for commands that ask */
+int  sshd_should_stop(void);                /* ^C or the client gone, during a command */
 int  sshd_interrupted(void);                /* ^C seen since the command began */
 
 /* Host key in OpenSSH's public form ("ssh-ed25519 AAAA..."), for the

@@ -32,12 +32,19 @@
 
 static SshdConfig gCfg;
 static char gPassword[64];
-static int gAutostart, gRunning, gLogEcho, gStopPending;
+static int gAutostart, gRunning, gLogEcho, gStopPending, gRestart;
 static unsigned long gStopAt;
 static char gRemoteCwd[SH_PATH_MAX + 1];
 static char gLocalCwd[SH_PATH_MAX + 1];
 static ShReadFn gOldReader;
 static int gRemoteColor;            /* colour for the remote side: off without a pty */
+
+/* Mac line ends in the settings and the log (see read_line). */
+#ifdef MAC_PORT
+#define EOL "\r"
+#else
+#define EOL "\n"
+#endif
 
 int sshd_read_line(char *buf, int cap);
 
@@ -105,7 +112,7 @@ void sshd_app_log(const char *msg)
         }
     }
     if (f) {
-        fprintf(f, "%lu %s\n", sshd_seconds(), msg);
+        fprintf(f, "%lu %s" EOL, sshd_seconds(), msg);
         fclose(f);
     }
     if (gLogEcho) {
@@ -115,6 +122,23 @@ void sshd_app_log(const char *msg)
 }
 
 /* ---- settings ---- */
+
+/* The settings and the log are text people open in SimpleText: Mac line
+ * ends there. Reading takes CR, LF or CR LF, whatever the editor wrote. */
+
+static int read_line(FILE *f, char *buf, int cap)
+{
+    int c, n = 0;
+    while ((c = getc(f)) != EOF) {
+        if (c == '\r' || c == '\n') {
+            if (n) break;               /* skip the LF of CR LF, blank lines */
+            continue;
+        }
+        if (n < cap - 1) buf[n++] = (char)c;
+    }
+    buf[n] = 0;
+    return n > 0 || c != EOF;
+}
 
 static void random_password(char *out, int n)
 {
@@ -132,14 +156,14 @@ static void write_settings(void)
     FILE *f = app_fopen(SETTINGS, "w");
     int i;
     if (!f) return;
-    fprintf(f, "# MacShell SSH server settings. Lines:\n");
-    fprintf(f, "#   autostart on|off   start with MacShell (MacShell Server always does)\n");
-    fprintf(f, "#   port N             TCP port (22)\n");
-    fprintf(f, "#   password TEXT      login password; leave out for keys only\n");
-    fprintf(f, "#   key ssh-ed25519 AAAA... comment    a key that may log in\n");
-    fprintf(f, "autostart %s\n", gAutostart ? "on" : "off");
-    fprintf(f, "port %u\n", gCfg.port);
-    if (gPassword[0]) fprintf(f, "password %s\n", gPassword);
+    fprintf(f, "# MacShell SSH server settings. Lines:" EOL);
+    fprintf(f, "#   autostart on|off   start with MacShell (MacShell Server always does)" EOL);
+    fprintf(f, "#   port N             TCP port (22)" EOL);
+    fprintf(f, "#   password TEXT      login password; leave out for keys only" EOL);
+    fprintf(f, "#   key ssh-ed25519 AAAA... comment    a key that may log in" EOL);
+    fprintf(f, "autostart %s" EOL, gAutostart ? "on" : "off");
+    fprintf(f, "port %u" EOL, gCfg.port);
+    if (gPassword[0]) fprintf(f, "password %s" EOL, gPassword);
     for (i = 0; i < gCfg.nkeys; i++) {
         char line[200];
         static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -159,7 +183,7 @@ static void write_settings(void)
             line[o++] = j + 2 < 51 ? b64[v & 63] : '=';
         }
         line[o] = 0;
-        fprintf(f, "key ssh-ed25519 %s\n", line);
+        fprintf(f, "key ssh-ed25519 %s" EOL, line);
     }
     fclose(f);
 }
@@ -181,9 +205,8 @@ static void load_settings_(int create)
         }
         return;
     }
-    while (fgets(line, sizeof line, f)) {
+    while (read_line(f, line, sizeof line)) {
         char *v;
-        line[strcspn(line, "\r\n")] = 0;
         v = strchr(line, ' ');
         if (line[0] == '#' || !v) continue;
         *v++ = 0;
@@ -285,6 +308,112 @@ static void show_status(void)
     }
 }
 
+/* "sshd startup on|off": a Finder alias to this program in the Startup
+ * Items folder, so the Mac opens it at startup. The alias is named like
+ * the program; "off" removes only an alias of that name. */
+#ifdef MAC_PORT
+#include <Aliases.h>
+#include <Folders.h>
+#include <Processes.h>
+#include <Resources.h>
+#include <Finder.h>
+#include <Script.h>
+
+static OSErr startup_specs(FSSpec *app, FSSpec *alias)
+{
+    ProcessSerialNumber psn;
+    ProcessInfoRec pi;
+    short vref;
+    long dir;
+    OSErr e;
+
+    if ((e = GetCurrentProcess(&psn)) != noErr) return e;
+    memset(&pi, 0, sizeof pi);
+    pi.processInfoLength = sizeof pi;
+    pi.processAppSpec = app;
+    if ((e = GetProcessInformation(&psn, &pi)) != noErr) return e;
+    if ((e = FindFolder(kOnSystemDisk, kStartupFolderType, kCreateFolder,
+                        &vref, &dir)) != noErr) return e;
+    e = FSMakeFSSpec(vref, dir, app->name, alias);
+    return e == fnfErr ? noErr : e;
+}
+
+static int startup_there(const FSSpec *alias)
+{
+    FInfo fi;
+    return FSpGetFInfo(alias, &fi) == noErr && (fi.fdFlags & kIsAlias);
+}
+
+static int cmd_startup(const char *op)
+{
+    FSSpec app, alias;
+    FInfo ai, fi;
+    AliasHandle h = NULL;
+    short ref;
+    OSErr e;
+    char name[64];
+
+    if ((e = startup_specs(&app, &alias)) != noErr) {
+        sh_outf("sshd: cannot find the Startup Items folder (error %d)\n", e);
+        return 1;
+    }
+    memcpy(name, app.name + 1, app.name[0]);
+    name[app.name[0]] = 0;
+    if (!strcmp(op, "status")) {
+        sh_outf("sshd: startup %s (%s)\n", startup_there(&alias) ? "on" : "off", name);
+        return 0;
+    }
+    if (!strcmp(op, "off")) {
+        if (!startup_there(&alias)) { sh_outf("sshd: startup already off (%s)\n", name); return 0; }
+        if ((e = FSpDelete(&alias)) != noErr) {
+            sh_outf("sshd: cannot remove the alias (error %d)\n", e);
+            return 1;
+        }
+        FlushVol(NULL, alias.vRefNum);
+        sh_outf("sshd: startup off; %s no longer opens at startup\n", name);
+        return 0;
+    }
+    if (FSpGetFInfo(&alias, &fi) == noErr) {
+        if (fi.fdFlags & kIsAlias) { sh_outf("sshd: startup already on (%s)\n", name); return 0; }
+        sh_outf("sshd: Startup Items already holds a file named %s\n", name);
+        return 1;
+    }
+    if ((e = FSpGetFInfo(&app, &ai)) != noErr) ai.fdCreator = 0x3F3F3F3FL;   /* '????' */
+    e = NewAlias(NULL, &app, &h);
+    if (e == noErr) {
+        FSpCreateResFile(&alias, ai.fdCreator, 'adrp', smSystemScript);
+        e = ResError();
+    }
+    if (e == noErr) {
+        ref = FSpOpenResFile(&alias, fsRdWrPerm);
+        e = ResError();
+        if (e == noErr) {
+            AddResource((Handle)h, 'alis', 0, "\p");
+            e = ResError();
+            if (e == noErr) h = NULL;   /* the resource file owns it now */
+            CloseResFile(ref);
+        }
+        if (e == noErr && (e = FSpGetFInfo(&alias, &fi)) == noErr) {
+            fi.fdFlags = (fi.fdFlags | kIsAlias) & ~kHasBeenInited;
+            e = FSpSetFInfo(&alias, &fi);
+        }
+        if (e != noErr) FSpDelete(&alias);
+    }
+    if (h) DisposeHandle((Handle)h);
+    if (e != noErr) { sh_outf("sshd: cannot make the alias (error %d)\n", e); return 1; }
+    FlushVol(NULL, alias.vRefNum);      /* on disk now, not at shutdown */
+    sh_outf("sshd: startup on; %s opens at startup\n", name);
+    return 0;
+}
+#else
+static int cmd_startup(const char *op)
+{
+    (void)op;
+    sh_out("sshd: startup is for the Mac (Startup Items folder)");
+    return 1;
+}
+#endif
+
 static int cmd_sshd(int argc, char **argv)
 {
     const char *op = argc > 1 ? argv[1] : "status";
@@ -306,12 +435,33 @@ static int cmd_sshd(int argc, char **argv)
         sh_out("sshd: stopped");
         return 0;
     }
+    if (!strcmp(op, "restart")) {       /* stop, read the settings again, start */
+        if (!gRunning) {
+            if (start()) { sh_out("sshd: did not start (see MacShell SSH Log)"); return 1; }
+            show_status();
+            return 0;
+        }
+        if (sshd_capturing()) {         /* after this line, from the top level */
+            gStopPending = gRestart = 1;
+            gStopAt = sshd_seconds();
+            sh_out("sshd: restarting; this session ends now, connect again");
+            return 0;
+        }
+        sshd_stop();
+        gRunning = 0;
+        if (start()) { sh_out("sshd: stopped, did not start again (see MacShell SSH Log)"); return 1; }
+        show_status();
+        return 0;
+    }
     if (!strcmp(op, "status")) { show_status(); return 0; }
     if (!strcmp(op, "password") && argc > 2) {
         load_settings();
         snprintf(gPassword, sizeof gPassword, "%s", argv[2]);
         write_settings();
-        sh_out("sshd: password set (takes effect at the next start)");
+        /* gCfg.password points at gPassword: a server running in this
+         * program uses it from the next login on */
+        sh_out(gRunning ? "sshd: password set; new logins use it now"
+                        : "sshd: password set (a MacShell Server already running reads it at its next start)");
         return 0;
     }
     if (!strcmp(op, "nopassword")) {
@@ -342,8 +492,11 @@ static int cmd_sshd(int argc, char **argv)
         sh_outf("sshd: autostart %s\n", gAutostart ? "on" : "off");
         return 0;
     }
-    sh_out("usage: sshd [status|start|stop|password TEXT|nopassword|");
-    sh_out("             key ssh-ed25519 AAAA...|autostart on|off]");
+    if (!strcmp(op, "startup"))
+        return cmd_startup(argc > 2 ? argv[2] : "status");
+    sh_out("usage: sshd [status|start|stop|restart|password TEXT|nopassword|");
+    sh_out("             key ssh-ed25519 AAAA...|autostart on|off|");
+    sh_out("             startup on|off|status]");
     return 2;
 }
 
@@ -356,6 +509,7 @@ static int extra_command(int argc, char **argv)
 void sshd_shell_init(int always, int echo_log)
 {
     sh_extra_command = extra_command;
+    sh_stop_check = sshd_should_stop;
     gLogEcho = echo_log;
     load_settings_(always);
     if (always || gAutostart) start();
@@ -374,6 +528,10 @@ void sshd_shell_poll(void)
         sshd_stop();
         gRunning = 0;
         sshd_app_log("stopped");
+        if (gRestart) {
+            gRestart = 0;
+            if (start() == 0) sshd_app_log("started again");
+        }
     }
 }
 
